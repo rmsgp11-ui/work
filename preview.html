@@ -1996,10 +1996,10 @@ function openClient(id){cardClose();
   const cur=curYM(), months=[];for(let i=-10;i<=1;i++)months.push(ymAdd(cur,i));
   const f=(k,lab,type='text',ph='')=>`<div><label>${lab}</label><input data-cf2="${k}" type="${type}" value="${esc(c[k]??'')}" placeholder="${ph}"></div>`;
   const tel=(c.phone||'').replace(/[^\d+]/g,''), u=unpaidList(id), ed=!!ui.cedit;
-  const kv=(lab,val,copy)=>`<div class="kv"><span>${lab}</span><b>${val?esc(val):'<i>—</i>'}${val&&copy?` <button class="chip" data-ccopy="${esc(val)}">복사</button>`:''}</b></div>`;
+  const kv=(lab,val,copy)=>`<div class="kv"><span>${lab}</span><b>${val?esc(val):'<i>—</i>'}${val&&copy?` <button class="chip" data-ccopy="${esc(copy===2?String(val).replace(/[^\d]/g,''):val)}">복사</button>`:''}</b></div>`;
   const WHL={'당월':'매월','반기':'반기','사업소득':'사업소득(3.3%)만','직원없음':'직원 없음','':'모름'};
   const basicView=`<div class="box"><h4>기본 정보 <button class="chip" data-a="cEdit" style="margin-left:auto">✏️ 수정</button></h4>
-    <div class="kvg">${kv('대표자',c.ceo)}${kv('사업자번호',c.bizno,1)}${c.type==='법인'?kv('법인번호',c.corpno,1):''}${kv('개업일',c.open)}</div>
+    <div class="kvg">${kv('대표자',c.ceo)}${kv('사업자번호',c.bizno,2)}${c.type==='법인'?kv('법인번호',c.corpno,2):''}${kv('개업일',c.open)}</div>
     <div id="vaultBox" style="margin:10px 0"></div>
     <div class="kvg">${kv('담당자',c.contact)}<div class="kv"><span>전화</span><b>${tel?`<a href="tel:${tel}">${esc(c.phone)}</a>`:'<i>—</i>'}</b></div>${kv('이메일',c.email,1)}${kv('업태 / 업종',[c.biz1,c.biz2].filter(Boolean).join(' / '))}</div>
     <div class="kvg one">${kv('사업장 주소',c.addr,1)}</div>
