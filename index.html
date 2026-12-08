@@ -718,7 +718,10 @@ function render(){
   $('#nav').innerHTML=TABS.map(x=>`<button class="nav ${ui.tab===x.id?'on':''}" data-tab="${x.id}"><span class="ic">${x.ic}</span>${x.n}${b[x.id]?`<span class="n">${b[x.id]}</span>`:''}</button>`).join('');
   $('#tabs').innerHTML=TABS.map(x=>`<button class="${ui.tab===x.id?'on':''}" data-tab="${x.id}"><span class="ic">${x.ic}</span>${x.sn||x.n}${b[x.id]?`<span class="n">${b[x.id]}</span>`:''}</button>`).join('');
   $('#mtitle').textContent=TABS.find(x=>x.id===ui.tab).n;
+  const _sk=[ui.tab,ui.rk,ui.rwm,ui.rvp,ui.rv,ui.ry,ui.rmode].join('|'),_same=ui._sk===_sk;ui._sk=_sk;
+  const _SS='#main,.rscroll,.cleft,.rsl,.rmain,.fixframe',_se=document.scrollingElement,_ws=[_se.scrollTop,_se.scrollLeft],_ks=_same?[...document.querySelectorAll(_SS)].map(e=>[e.scrollTop,e.scrollLeft]):null;
   $('#main').innerHTML=({home:vHome,tasks:vTasks,cal:vCal,clients:vClients,pay:vPay,logs:vLogs,jobs:vJobs,prog:vProg,rep:vRep,auto:vAuto})[ui.tab]();
+  if(_same){[...document.querySelectorAll(_SS)].forEach((e,i)=>{const v=_ks[i];if(v){e.scrollTop=v[0];e.scrollLeft=v[1];}});_se.scrollTop=_ws[0];_se.scrollLeft=_ws[1];}
   if(ui.tab!=='clients'||(ui.vcur&&ui.selClient&&ui.vcur.id!==ui.selClient))cardClose();else setTimeout(cardPos,0);
   if(ui.syncT) setSync(ui.syncT,ui.syncE);
   if(ui.tab==='jobs')fillImgs();
