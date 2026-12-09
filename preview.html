@@ -636,13 +636,13 @@ function push(){
   pushT=setTimeout(()=>{lastPushed=Math.max(lastPushed,S.updated||0);F.FS.setDoc(F.FS.doc(F.db,'work',user.uid),{data:JSON.stringify(S),updated:S.updated||Date.now()})
     .then(()=>{S.syncAt=S.updated;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setSync('☁️ 저장됨');bakDaily();}).catch(e=>setSync('저장 안 됨 ('+(e&&e.code||'오류')+')',true));},600);
 }
-/* 백업: 다른 기기 자료로 바꾸기 전 이 기기 자료를 보관(IndexedDB 15개) + 하루 한 번 클라우드에 사본(work/{uid}/bak/날짜) */
+/* 백업: 다른 기기 자료로 바꾸기 전 이 기기 자료를 보관(IndexedDB 15개) + 하루 한 번 클라우드에 사본(work/{uid}/files/bak_날짜) */
 async function bakLocal(reason,data){try{const L=(await kvGet('bak'))||[];L.unshift({at:Date.now(),reason,data});await kvSet('bak',L.slice(0,15));}catch(e){}}
-function bakCloud(id,data){try{return F.FS.setDoc(F.FS.doc(F.db,'work',user.uid,'bak',id),{data,at:Date.now()});}catch(e){return Promise.resolve();}}
+function bakCloud(id,data){try{return F.FS.setDoc(F.FS.doc(F.db,'work',user.uid,'files','bak_'+id),{data,at:Date.now(),created:Date.now()});}catch(e){return Promise.resolve();}}
 function bakDaily(){const d=todayStr();if(localStorage.getItem('workapp.bakday')===d)return;bakCloud(d,JSON.stringify(S)).then(()=>localStorage.setItem('workapp.bakday',d)).catch(()=>{});}
 window.__bak={list:async()=>((await kvGet('bak'))||[]).map((b,i)=>({i,at:new Date(b.at).toLocaleString(),reason:b.reason,size:b.data.length})),get:async i=>((await kvGet('bak'))||[])[i],
-  cloud:async()=>{const q=await F.FS.getDocs(F.FS.collection(F.db,'work',user.uid,'bak'));return q.docs.map(x=>({id:x.id,at:new Date(x.data().at).toLocaleString(),size:(x.data().data||'').length}));},
-  restoreCloud:async id=>{const x=await F.FS.getDoc(F.FS.doc(F.db,'work',user.uid,'bak',id));if(!x.exists())return 'none';await bakLocal('복원 전',JSON.stringify(S));S=migrate(JSON.parse(x.data().data));synced=true;save();render();return 'ok';},
+  cloud:async()=>{const out=[];for(let k=0;k<14;k++){const id=addDays(todayStr(),-k);const x=await F.FS.getDoc(F.FS.doc(F.db,'work',user.uid,'files','bak_'+id));if(x.exists())out.push({id,at:new Date(x.data().at).toLocaleString(),size:(x.data().data||'').length});}return out;},
+  restoreCloud:async id=>{const x=await F.FS.getDoc(F.FS.doc(F.db,'work',user.uid,'files','bak_'+id));if(!x.exists())return 'none';await bakLocal('복원 전',JSON.stringify(S));S=migrate(JSON.parse(x.data().data));synced=true;save();render();return 'ok';},
   restoreJSON:async txt=>{const d=JSON.parse(txt);if(!Array.isArray(d.tasks))return 'bad';await bakLocal('복원 전',JSON.stringify(S));S=migrate(d);synced=true;save();render();return 'ok '+new Date(S.updated).toISOString();},
   current:()=>JSON.stringify(S),
   restore:async i=>{const b=((await kvGet('bak'))||[])[i];if(!b)return 'none';await bakLocal('복원 전',JSON.stringify(S));S=migrate(JSON.parse(b.data));synced=true;save();render();return 'ok';}};
