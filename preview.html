@@ -629,13 +629,21 @@ function unpaidList(cid){const p=S.pay[cid]||{},cur=curYM();return Object.keys(p
 function cmsxList(cid){const p=S.pay[cid]||{},cur=curYM();return Object.keys(p).filter(k=>k<=cur&&p[k].s==='cmsx').sort();}
 
 /* ---------- 동기화 ---------- */
-let F=null,user=null,unsub=null,pushT=null;
+let F=null,user=null,unsub=null,pushT=null,lastPushed=0;
 function setSync(t,err){['#msync','#dsync'].forEach(q=>{const el=$(q);if(el){el.textContent=t;el.className='sync'+(err?' err':'')}});ui.syncT=t;ui.syncE=err;}
 function push(){
   if(!F||!user) return; clearTimeout(pushT); setSync('저장 중…');
-  pushT=setTimeout(()=>{F.FS.setDoc(F.FS.doc(F.db,'work',user.uid),{data:JSON.stringify(S),updated:S.updated||Date.now()})
-    .then(()=>setSync('☁️ 저장됨')).catch(e=>setSync('저장 안 됨 ('+(e&&e.code||'오류')+')',true));},600);
+  pushT=setTimeout(()=>{lastPushed=Math.max(lastPushed,S.updated||0);F.FS.setDoc(F.FS.doc(F.db,'work',user.uid),{data:JSON.stringify(S),updated:S.updated||Date.now()})
+    .then(()=>{S.syncAt=S.updated;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setSync('☁️ 저장됨');bakDaily();}).catch(e=>setSync('저장 안 됨 ('+(e&&e.code||'오류')+')',true));},600);
 }
+/* 백업: 다른 기기 자료로 바꾸기 전 이 기기 자료를 보관(IndexedDB 15개) + 하루 한 번 클라우드에 사본(work/{uid}/bak/날짜) */
+async function bakLocal(reason,data){try{const L=(await kvGet('bak'))||[];L.unshift({at:Date.now(),reason,data});await kvSet('bak',L.slice(0,15));}catch(e){}}
+function bakCloud(id,data){try{return F.FS.setDoc(F.FS.doc(F.db,'work',user.uid,'bak',id),{data,at:Date.now()});}catch(e){return Promise.resolve();}}
+function bakDaily(){const d=todayStr();if(localStorage.getItem('workapp.bakday')===d)return;bakCloud(d,JSON.stringify(S)).then(()=>localStorage.setItem('workapp.bakday',d)).catch(()=>{});}
+window.__bak={list:async()=>((await kvGet('bak'))||[]).map((b,i)=>({i,at:new Date(b.at).toLocaleString(),reason:b.reason,size:b.data.length})),get:async i=>((await kvGet('bak'))||[])[i],
+  cloud:async()=>{const q=await F.FS.getDocs(F.FS.collection(F.db,'work',user.uid,'bak'));return q.docs.map(x=>({id:x.id,at:new Date(x.data().at).toLocaleString(),size:(x.data().data||'').length}));},
+  restoreCloud:async id=>{const x=await F.FS.getDoc(F.FS.doc(F.db,'work',user.uid,'bak',id));if(!x.exists())return 'none';await bakLocal('복원 전',JSON.stringify(S));S=migrate(JSON.parse(x.data().data));synced=true;save();render();return 'ok';},
+  restore:async i=>{const b=((await kvGet('bak'))||[])[i];if(!b)return 'none';await bakLocal('복원 전',JSON.stringify(S));S=migrate(JSON.parse(b.data));synced=true;save();render();return 'ok';}};
 const UA=navigator.userAgent||'';
 const INAPP=/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(UA);
 if(INAPP&&/KAKAOTALK/i.test(UA)) location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href.split('#')[0]);
@@ -660,8 +668,11 @@ async function boot(){
         if(!snap.exists()){synced=true;push();return;}
         const d=snap.data();
         const first=!synced;synced=true;
-        if((d.updated||0)>(S.updated||0)){try{S=migrate(JSON.parse(d.data));localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} if(first)ui._rr=null; if(!ui.drawer)render();}
-        else if((d.updated||0)<(S.updated||0)) push();
+        const cu=d.updated||0,lu=S.updated||0,ls=Math.max(S.syncAt||0,lastPushed);
+        /* 이 기기가 마지막으로 맞춘 뒤 클라우드가 바뀌었으면, 이 기기 시각이 더 늦어도 클라우드를 따름(오래된 기기 자료가 덮어쓰지 않게). 바꾸기 전 이 기기 자료는 백업 */
+        const take=cu>lu||(cu<lu&&cu>ls);
+        if(take){if(lu>ls)bakLocal(cu<lu?'충돌 — 클라우드 자료로 바꾸기 전':'바꾸기 전',JSON.stringify(S));try{S=migrate(JSON.parse(d.data));S.syncAt=cu;localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} if(first)ui._rr=null; if(!ui.drawer)render();}
+        else if(cu<lu) push();
         setSync('☁️ 저장됨');payDbAuto();arDispatch();
       },e=>setSync(e&&e.code==='permission-denied'?'권한 없음 — 규칙 확인':'연결 끊김',true));
     });
