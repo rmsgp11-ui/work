@@ -1063,15 +1063,18 @@ function payCms(rows,h,fn,dry){const hd=rows[h].map(v=>String(v).trim()),ix=k=>{
     else if(g.w>0&&!g.a){cell={s:'cmsx',b:g.b,m:'CMS 수납대기 (출금 예정)'};}
     else if(g.a>0){cell={a:g.a,b:g.b,m:`${SRC} ${g.d?g.d.slice(4,6)+'/'+g.d.slice(6,8)+' ':''}수납`+(g.add?` (추가청구 ${g.add.toLocaleString()} 포함)`:'')};pd++;}
     else continue;
-    const old=(S.pay[g.cid]||{})[g.ym];if(old&&old.m&&!/^(CMS|입금|통장|미납)/.test(old.m)&&!(old.s==='unpaid'&&cell.a)){if(!dry){kept++;continue;}}
     if(dry){out.push([cl(g.cid).name,g.ym,cell]);continue;}
     S.pay[g.cid]=S.pay[g.cid]||{};S.pay[g.cid][g.ym]=cell;n++;cs.add(g.cid);}
   if(dry)return out;
-  S.cmsAt=todayStr();save();render();toast(`수금 내역 반영 · ${cs.size}곳 ${n}개월 (수납 ${pd} · 미납 ${un})${kept?` · 직접 적은 메모가 있는 ${kept}칸은 그대로 뒀어요`:''}`);}
+  /* 누적 파일 기준 덮어쓰기(사용자 2026-12-10): 파일에 나온 업체는 파일 기간 안에서 파일에 없는 달을 지움('해당없음'만 남김) */
+  if(SRC==='CMS'){const yms=Object.values(G).map(g=>g.ym).sort(),lo=yms[0],hi=yms[yms.length-1],has=new Set(Object.keys(G));
+    for(const cid of new Set(Object.values(G).map(g=>g.cid))){const p=S.pay[cid]||{};for(const ym of Object.keys(p)){if(ym>=lo&&ym<=hi&&p[ym].s!=='na'&&!has.has(cid+'|'+ym)){delete p[ym];kept++;}}}}
+  S.cmsAt=todayStr();save();render();toast(`수금 내역 반영 · ${cs.size}곳 ${n}개월 (수납 ${pd} · 미납 ${un})${kept?` · 파일에 없는 ${kept}칸 지움(누적 파일 기준)`:''}`);}
 function payInvFile(rows,h,fn,dry){const hd=rows[h].map(v=>String(v).trim()),ix=k=>{const i=hd.indexOf(k);return i>=0?i:hd.map(xbase).indexOf(k);};
-  const I={no:ix('작성일자')>=0?ix('작성일자'):ix('전표번호'),n:ix('거래처명'),b:ix('사업자등록증')>=0?ix('사업자등록증'):ix('사업자번호'),s:ix('공급가액'),e:ix('전자세금')>=0?ix('전자세금'):ix('전송상태')};
+  const I={no:ix('작성일자')>=0?ix('작성일자'):ix('전표번호'),n:ix('거래처명'),b:ix('사업자등록증')>=0?ix('사업자등록증'):ix('사업자번호'),s:ix('공급가액'),e:ix('전자세금')>=0?ix('전자세금'):ix('전송상태'),acc:ix('회계전표번호')};
   const add={};let lo='999999',hi='000000',cnt=0;
   for(const r of rows.slice(h+1)){const d=xdate(r[I.no]);if(!/^\d{6}$/.test(d)||!String(r[I.n]||'').trim())continue;if(d<lo)lo=d;if(d>hi)hi=d;
+    if(I.acc>=0&&!String(r[I.acc]||'').trim())continue;/* 회계전표번호 없는 전표는 무효(사용자 규칙) */
     const cid=xfind(String(r[I.n]||'').trim(),r[I.b]);if(!cid)continue;
     const it=[d,xnum(r[I.s])];{const ev=I.e>=0?String(r[I.e]).trim():'';if(ev&&(/미|실패|대기|오류/.test(ev)||!/완료|전송|발급/.test(ev)))it.push(1);}(add[cid]=add[cid]||[]).push(it);cnt++;}
   if(hi==='000000')return toast('발행 내역 줄을 찾지 못했어요');
