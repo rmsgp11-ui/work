@@ -629,9 +629,9 @@ const pstat=c=>!c?'':c.a!=null?'paid':c.s||'';
 /* 기장료 없고 따로 청구(조정료 등)도 없는 업체는 수금 화면·보고서에서 뺌 (사용자 2026-12-10) */
 const payOn=c=>c&&(c.fee>0||(S.fees||[]).some(f=>f.cid===c.id));
 /* 세금계산서: 발행목록 파일 + 입금 칸에서 직접 '발행함' 체크한 달(공급가) */
-const ivSup=(c,v)=>{const a=v.a||0,f=(c&&c.fee)||0;return f&&a>f*1.05?Math.round(a/1.1):a;};
+const ivSup=(c,v)=>{const f=(c&&c.fee)||0;if(v.a!=null){const a=v.a||0;return f&&a>f*1.05?Math.round(a/1.1):a;}const x=v.b||v.u;return x?Math.round(x/1.1):f;};
 function invL(c,Y,cut){const L=((S.inv&&S.inv[c.id])||[]).filter(x=>String(x[0]).slice(0,2)===Y&&(!cut||String(x[0]).slice(0,4)<=cut));
-  const p=S.pay[c.id]||{};for(const k of Object.keys(p)){const v=p[k];if(v&&v.iv&&v.a!=null&&k.slice(0,2)===Y&&(!cut||k<=cut))L.push([k+'01',ivSup(c,v),0,'m']);}
+  const p=S.pay[c.id]||{};for(const k of Object.keys(p)){const v=p[k];if(v&&v.iv&&k.slice(0,2)===Y&&(!cut||k<=cut))L.push([k+'01',ivSup(c,v),0,'m']);}
   return L.sort((a,b)=>a[0]<b[0]?-1:1);}
 const CUT=()=>{const c=curYM(),p=ui&&ui.pm||c;return p<c?p:c;};
 function unpaidList(cid,lim){const p=S.pay[cid]||{},cur=lim||curYM();return Object.keys(p).filter(k=>k<=cur&&p[k].s==='unpaid').sort();}
@@ -2178,15 +2178,16 @@ function openPayCell(cid,ym){
   const c=cl(cid),cell=pcell(cid,ym),st=pstat(cell);
   $('#mbox').innerHTML=`<h3>${esc(c?c.name:'')} · ${ymLabel(ym)}</h3>
     <div><label class="lab">입금액 (입금으로 표시할 때)</label><input id="payAmt" type="number" inputmode="numeric" value="${cell&&cell.a!=null?cell.a:(c&&c.fee)||''}"></div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="payIv" style="width:auto;margin:0" ${cell&&cell.iv?'checked':''}> 이 입금분 세금계산서 발행함 <span style="color:var(--sub);font-size:12px">(발행목록 엑셀을 올리면 그 값으로 바뀜)</span></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="payIv" style="width:auto;margin:0" ${cell&&cell.iv?'checked':''} onchange="window.__ivToggle&&window.__ivToggle(this.checked)"> 세금계산서 발행함 <span style="color:var(--sub);font-size:12px">(입금·미수 상관없이 · 발행목록 엑셀을 올리면 그 값으로 바뀜)</span></label>
     <div class="sgrid">${Object.entries(PS).map(([k,p])=>`<button class="chip ${p.cls}" style="${st===k?'outline:2px solid currentColor':''}" data-pset="${k}">${p.n}</button>`).join('')}
       <button class="chip" data-pset="">지우기</button></div>
     <button class="btn g" data-a="modalClose" style="justify-content:center">닫기</button>`;
   ui.payTarget=[cid,ym]; $('#modal').classList.add('on');
 }
+window.__ivToggle=on=>{const [cid,ym]=ui.payTarget||[];if(!cid)return;S.pay[cid]=S.pay[cid]||{};const v=S.pay[cid][ym]||{};if(on)v.iv=1;else delete v.iv;if(Object.keys(v).length)S.pay[cid][ym]=v;else delete S.pay[cid][ym];save();if(ui.drawer==='client')openClient(cid);else render();$('#modal').classList.add('on');};
 function setPay(k){
   const [cid,ym]=ui.payTarget;S.pay[cid]=S.pay[cid]||{};
-  const om=(S.pay[cid][ym]||{}).m;if(!k) delete S.pay[cid][ym]; else if(k==='paid'){S.pay[cid][ym]={a:+($('#payAmt').value||0)};if($('#payIv')&&$('#payIv').checked)S.pay[cid][ym].iv=1;} else S.pay[cid][ym]={s:k};if(k&&om)S.pay[cid][ym].m=om;
+  const om=(S.pay[cid][ym]||{}).m;if(!k) delete S.pay[cid][ym]; else if(k==='paid'){S.pay[cid][ym]={a:+($('#payAmt').value||0)};} else S.pay[cid][ym]={s:k};if(k&&om)S.pay[cid][ym].m=om;if(k&&$('#payIv')&&$('#payIv').checked)S.pay[cid][ym].iv=1;
   save(); $('#modal').classList.remove('on'); if(ui.drawer==='client') openClient(cid); else render(); if(ui.pdBack){const b=ui.pdBack;ui.pdBack=null;openPayDetail(b,ui.pdY);}
 }
 
