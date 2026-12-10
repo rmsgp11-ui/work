@@ -1076,7 +1076,7 @@ function payInvFile(rows,h,fn,dry){const hd=rows[h].map(v=>String(v).trim()),ix=
   const I={no:ix('작성일자')>=0?ix('작성일자'):ix('전표번호'),n:ix('거래처명'),b:ix('사업자등록증')>=0?ix('사업자등록증'):ix('사업자번호'),s:ix('공급가액'),e:ix('전자세금')>=0?ix('전자세금'):ix('전송상태'),acc:ix('회계전표번호')};
   const add={};let lo='999999',hi='000000',cnt=0;
   for(const r of rows.slice(h+1)){const d=xdate(r[I.no]);if(!/^\d{6}$/.test(d)||!String(r[I.n]||'').trim())continue;if(d<lo)lo=d;if(d>hi)hi=d;
-    if(I.acc>=0&&!String(r[I.acc]||'').trim())continue;/* 회계전표번호 없는 전표는 무효(사용자 규칙) */
+    /* 회계전표번호 없는 전표도 발행으로 침(사용자 2026-12-10: 다음날 확정 전표가 됨) */
     const cid=xfind(String(r[I.n]||'').trim(),r[I.b]);if(!cid)continue;
     const it=[d,xnum(r[I.s])];{const ev=I.e>=0?String(r[I.e]).trim():'';if(ev&&(/미|실패|대기|오류/.test(ev)||!/완료|전송|발급/.test(ev)))it.push(1);}(add[cid]=add[cid]||[]).push(it);cnt++;}
   if(hi==='000000')return toast('발행 내역 줄을 찾지 못했어요');
