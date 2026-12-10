@@ -1051,15 +1051,16 @@ function xmSave(){const t=ui.xmt||'cms',m={};let miss='';
 const xdate=v=>{if(typeof v==='number'&&v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return String(d.getUTCFullYear()).slice(2)+pad(d.getUTCMonth()+1)+pad(d.getUTCDate());}
   const s=String(v||'').trim();let m=s.match(/^(\d{2})-(\d{4})-/);if(m)return m[1]+m[2];m=s.match(/(20\d{2})\D?(\d{1,2})\D?(\d{1,2})/);return m?m[1].slice(2)+pad(+m[2])+pad(+m[3]):'';};
 function payCms(rows,h,fn,dry){const hd=rows[h].map(v=>String(v).trim()),ix=k=>{const i=hd.indexOf(k);return i>=0?i:hd.map(xbase).indexOf(k);};
-  const I={n:ix('회원명'),ym:ix('청구월'),b:ix('청구금액'),a:ix('수납금액'),u:ix('미납금액'),t:ix('청구타입'),d:ix('청구완납일자')>=0?ix('청구완납일자'):ix('입금일자'),d2:ix('결제일(납부기간)')};
+  const I={n:ix('회원명'),ym:ix('청구월'),b:ix('청구금액'),a:ix('수납금액'),u:ix('미납금액'),t:ix('청구타입'),d:ix('청구완납일자')>=0?ix('청구완납일자'):ix('입금일자'),d2:ix('결제일(납부기간)'),st:ix('수납상태')};
   const SRC=hd.includes('회원번호')||hd.includes('결제방식')?'CMS':'입금';
   const G={};for(const r of rows.slice(h+1)){const nm=String(r[I.n]||'').trim();let ymr='';if(I.ym>=0){const v=r[I.ym];if(typeof v==='number'&&v>20000){const dd=xdate(v);ymr='20'+dd.slice(0,4);}else{const mm=String(v||'').match(/(20\d{2})\D{0,3}(\d{1,2})/);if(mm)ymr=mm[1]+pad(+mm[2]);}}if(ymr.length<6){const dd=xdate((I.d>=0&&r[I.d])||(I.d2>=0&&r[I.d2])||'');if(dd)ymr='20'+dd.slice(0,4);}if(!nm||ymr.length<6)continue;
-    const cid=xfind(nm);if(!cid)continue;const ym=ymr.slice(2,6),k=cid+'|'+ym,g=G[k]=G[k]||{cid,ym,a:0,b:0,u:0,add:0,d:''};
-    const a=xnum(r[I.a]),u=I.u>=0?xnum(r[I.u]):0,b=I.b>=0&&xnum(r[I.b])?xnum(r[I.b]):a+u;g.b+=b;g.a+=a;g.u+=u;if(String(r[I.t]).includes('추가'))g.add+=b;
+    const cid=xfind(nm);if(!cid)continue;const ym=ymr.slice(2,6),k=cid+'|'+ym,g=G[k]=G[k]||{cid,ym,a:0,b:0,u:0,w:0,add:0,d:''};
+    const a=xnum(r[I.a]),u0=I.u>=0?xnum(r[I.u]):0,b=I.b>=0&&xnum(r[I.b])?xnum(r[I.b]):a+u0,wt=I.st>=0&&/대기/.test(String(r[I.st])),u=wt?0:u0;g.b+=b;g.a+=a;g.u+=u;if(wt)g.w+=u0;if(String(r[I.t]).includes('추가'))g.add+=b;
     const d0=xdate((I.d>=0&&r[I.d])||(I.d2>=0&&r[I.d2])||''),d=d0?'20'+d0:'';if(a&&d&&d>g.d)g.d=d;}
   let n=0,pd=0,un=0,kept=0;const cs=new Set(),out=[];
   for(const g of Object.values(G)){let cell;
     if(g.u>0){cell={s:'unpaid',u:g.u,b:g.b,m:`${SRC==='CMS'?'CMS ':''}미납 ${g.u.toLocaleString()}원`+(g.a?` (수납 ${g.a.toLocaleString()}원)`:'')};un++;}
+    else if(g.w>0&&!g.a){cell={s:'cmsx',b:g.b,m:'CMS 수납대기 (출금 예정)'};}
     else if(g.a>0){cell={a:g.a,b:g.b,m:`${SRC} ${g.d?g.d.slice(4,6)+'/'+g.d.slice(6,8)+' ':''}수납`+(g.add?` (추가청구 ${g.add.toLocaleString()} 포함)`:'')};pd++;}
     else continue;
     const old=(S.pay[g.cid]||{})[g.ym];if(old&&old.m&&!/^(CMS|입금|통장|미납)/.test(old.m)&&!(old.s==='unpaid'&&cell.a)){if(!dry){kept++;continue;}}
