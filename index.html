@@ -625,8 +625,10 @@ const doneCnt=e=>e.ids.filter(id=>isDone(e,id)).length;
 const PS={paid:{n:'입금',cls:'grn'},unpaid:{n:'미수',cls:'red'},cmsx:{n:'CMS 확인',cls:'amb'},transfer:{n:'통장이체',cls:'blu'},na:{n:'해당없음',cls:''},etc:{n:'기타',cls:'pur'}};
 const pcell=(cid,ym)=>(S.pay[cid]||{})[ym]||null;
 const pstat=c=>!c?'':c.a!=null?'paid':c.s||'';
-function unpaidList(cid){const p=S.pay[cid]||{},cur=curYM();return Object.keys(p).filter(k=>k<=cur&&p[k].s==='unpaid').sort();}
-function cmsxList(cid){const p=S.pay[cid]||{},cur=curYM();return Object.keys(p).filter(k=>k<=cur&&p[k].s==='cmsx').sort();}
+/* 수금 화면에서 고른 달까지만 (그 뒤 청구분은 빼고 봄) */
+const CUT=()=>{const c=curYM(),p=ui&&ui.pm||c;return p<c?p:c;};
+function unpaidList(cid,lim){const p=S.pay[cid]||{},cur=lim||curYM();return Object.keys(p).filter(k=>k<=cur&&p[k].s==='unpaid').sort();}
+function cmsxList(cid,lim){const p=S.pay[cid]||{},cur=lim||curYM();return Object.keys(p).filter(k=>k<=cur&&p[k].s==='cmsx').sort();}
 
 /* ---------- 동기화 ---------- */
 let F=null,user=null,unsub=null,pushT=null,lastPushed=0;
@@ -913,8 +915,8 @@ function vClients(){
 /* ---------- 세금계산서 발행 대사 ---------- */
 const paySeg=()=>`<div class="seg" style="display:flex;gap:6px;margin:0 6px 0 4px"><button class="btn ${ui.pv!=='inv'?'':'g'}" data-a="pvM">월별 수금</button><button class="btn ${ui.pv==='inv'?'':'g'}" data-a="pvI">세금계산서 발행 대사</button></div>`;
 function invRows(Y0){
-  const cur=curYM(),Y=Y0||String(cur).slice(0,2),out=[];
-  for(const c of S.clients){const L=((S.inv&&S.inv[c.id])||[]).filter(x=>String(x[0]).slice(0,2)===Y);const p=S.pay[c.id]||{};const fee=c.fee||0;
+  const cur=CUT(),Y=Y0||String(cur).slice(0,2),out=[];
+  for(const c of S.clients){const L=((S.inv&&S.inv[c.id])||[]).filter(x=>String(x[0]).slice(0,2)===Y&&String(x[0]).slice(0,4)<=cur);const p=S.pay[c.id]||{};const fee=c.fee||0;
     let paid=0,pm=0,unk=0,un=0,bill=0,bm=0;const months=[];
     for(let m=1;m<=12;m++){const k=Y+pad(m);if(k>cur)break;const v=p[k];if(!v)continue;
       if(v.a!=null){const sup=fee&&v.a>fee*1.05?Math.round(v.a/1.1):v.a;paid+=sup;pm++;months.push([k,'p',sup]);const bb=v.b||v.a;bill+=fee&&bb>fee*1.05?Math.round(bb/1.1):bb;bm++;}
@@ -947,7 +949,7 @@ function vInv(){
     <div class="card stat"><b>${won(sum('paid'))}</b><span>② 수납 (공급가) · 들어온 금액 · 미수 ${won(Math.max(0,sum('bill')-sum('paid')))}</span></div>
     <div class="card stat"><b>${won(sum('iss'))}</b><span>③ 세금계산서 발행 (공급가)</span></div>
     <div class="card stat ${under.length?'warn':''}"><b style="font-size:19px">미발행 ${under.length}곳 · 과발행 ${over.length}곳</b><span>미발행 ${won(under.reduce((a,r)=>a+r.diff,0))} · 과발행 ${won(Math.abs(over.reduce((a,r)=>a+r.diff,0)))} · 일치 ${cnt('grn')}곳</span></div></div>
-  <div class="sec"><h2>${2000+ +String(curYM()).slice(0,2)}년 수금 총괄표 <span style="font-size:12px;font-weight:500;color:var(--sub)">청구 · 수납 · 세금계산서 (공급가)</span></h2><span class="more">발행 내역 기준일 ${esc(S.invAt||'')} · 그 외 = 신고수수료·결산료·상담료·기타 · 판정은 수납과 발행 비교</span></div>
+  <div class="sec"><h2>${2000+ +String(CUT()).slice(0,2)}년 수금 총괄표 <span style="font-size:13px;color:var(--sub)">(~${+String(CUT()).slice(2,4)}월)</span> <span style="font-size:12px;font-weight:500;color:var(--sub)">청구 · 수납 · 세금계산서 (공급가)</span></h2><span class="more">발행 내역 기준일 ${esc(S.invAt||'')} · 그 외 = 신고수수료·결산료·상담료·기타 · 판정은 수납과 발행 비교</span></div>
   <div class="pscroll"><div class="card" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap">
   <thead><tr style="color:var(--sub);text-align:center"><th rowspan="2" style="padding:8px;text-align:left">거래처</th><th colspan="4" style="padding:6px;${G}">① 청구</th><th colspan="5" style="padding:6px;${G}">② 수납</th><th rowspan="2" style="padding:6px;${G}">미수<br>(①−②)</th><th colspan="3" style="padding:6px;${G}">③ 세금계산서</th><th colspan="2" style="padding:6px;${G}">차이 (②−③)</th><th rowspan="2" style="padding:6px;${G}">판정</th></tr>
   <tr style="color:var(--sub);font-size:11px;border-bottom:1px solid var(--line)"><th style="${T};${G}">기장료</th><th style="${T}">조정료</th><th style="${T}">그 외</th><th style="${T}">합계</th><th style="${T};${G}">기장료</th><th style="${T}">조정료</th><th style="${T}">그 외</th><th style="${T}">합계</th><th style="${T}">VAT</th><th style="${T};${G}">공급가</th><th style="${T}">세액</th><th style="padding:7px 8px">발행일</th><th style="${T};${G}">공급가</th><th style="${T}">VAT</th></tr></thead>
@@ -1124,7 +1126,7 @@ function cDelete(){const c=cl(ui.openClient);if(!c)return;if(!confirm(`'${c.name
   S.tasks.forEach(t=>{if(t.client===id)t.client=null;});ui.cedit=false;save();toast(`'${c.name}'을(를) 삭제했어요`);closeDrawer();}
 
 /* ---------- 수금 보고서 ---------- */
-function repData(Y){const cur=curYM(),rows=[],mon=Array.from({length:12},()=>({b:0,a:0,u:0,i:0}));const lastM=Y<String(cur).slice(0,2)?12:+String(cur).slice(2,4);
+function repData(Y){const cur=CUT(),rows=[],mon=Array.from({length:12},()=>({b:0,a:0,u:0,i:0}));const lastM=Y<String(cur).slice(0,2)?12:+String(cur).slice(2,4);
   for(const c of S.clients){if(c.status==='폐업'&&!(S.pay[c.id]))continue;const p=S.pay[c.id]||{},L=((S.inv||{})[c.id]||[]).filter(x=>x[0].slice(0,2)===Y),F=(S.fees||[]).filter(f=>f.cid===c.id&&fyy(f.ym)===Y);
     let b=0,a=0,u=0,blank=0,lastPaid='';
     for(let m=1;m<=12;m++){const k=Y+pad(m),v=p[k];if(m>lastM)break;if(!v){blank++;continue;}const st=pstat(v);
@@ -1132,7 +1134,7 @@ function repData(Y){const cur=curYM(),rows=[],mon=Array.from({length:12},()=>({b
       else if(st==='unpaid'){const x=v.u||(c.fee?Math.round(c.fee*1.1):0);u+=x;b+=v.b||x;mon[m-1].u+=x;mon[m-1].b+=v.b||x;}}
     let fa=0,fu=0,faA=0,fbA=0,fbE=0;F.forEach(f=>{if(f.st==='paid'){fa+=f.amt;if(isAdj(f))faA+=f.amt;}else fu+=f.amt;if(isAdj(f))fbA+=f.amt;else fbE+=f.amt;});
     L.forEach(x=>{mon[+x[0].slice(2,4)-1].i+=x[1];});const iss=L.reduce((t,x)=>t+x[1],0);
-    const ul=unpaidList(c.id),fo=feeOpen(c.id),uAll=ul.reduce((t,k)=>t+((p[k]||{}).u||(c.fee?Math.round(c.fee*1.1):0)),0)+fo.reduce((t,x)=>t+x.amt,0);
+    const ul=unpaidList(c.id,cur),fo=feeOpen(c.id),uAll=ul.reduce((t,k)=>t+((p[k]||{}).u||(c.fee?Math.round(c.fee*1.1):0)),0)+fo.reduce((t,x)=>t+x.amt,0);
     if(!a&&!u&&!iss&&!fa&&!fu&&!uAll&&!c.fee)continue;
     const paidSup=Math.round((a+fa)/1.1);
     rows.push({c,b:b+fa+fu,b0:b,fbA,fbE,a:a+fa,a0:a,fa,faA,faE:fa-faA,u:u+fu,iss,paidSup,gap:paidSup-iss,ul,fo,uAll,lastPaid,blank:c.status==='폐업'?0:blank});}
@@ -1203,8 +1205,8 @@ function vPay(){
   const arr=S.clients.filter(c=>c.status!=='폐업').sort((a,b)=>(a.order||0)-(b.order||0));
   let paid=0,pc=0,uc=0,ua=0;
   let cx=0;arr.forEach(c=>{const cell=pcell(c.id,ym),st=pstat(cell);if(st==='paid'){paid+=cell.a||0;pc++;}if(st==='unpaid'){uc++;ua+=cell.u||(c.fee?Math.round(c.fee*1.1):0);}if(st==='cmsx')cx++;});
-  const allU=S.clients.map(c=>({c,l:unpaidList(c.id)})).filter(x=>x.l.length);
-  const _fu=(S.fees||[]).filter(f=>f.st!=='paid'),_ul=[...new Set(allU.map(x=>x.c.id).concat(_fu.map(f=>f.cid)))].map(id=>({c:cl(id),l:unpaidList(id),f:feeOpen(id)})).filter(x=>x.c);
+  const lim=CUT(),allU=S.clients.map(c=>({c,l:unpaidList(c.id,lim)})).filter(x=>x.l.length);
+  const _fu=(S.fees||[]).filter(f=>f.st!=='paid'),_ul=[...new Set(allU.map(x=>x.c.id).concat(_fu.map(f=>f.cid)))].map(id=>({c:cl(id),l:unpaidList(id,lim),f:feeOpen(id)})).filter(x=>x.c);
   const _ut=_ul.reduce((a,{c,l,f})=>a+l.reduce((t,k)=>t+((S.pay[c.id][k]||{}).u||(c.fee?Math.round(c.fee*1.1):0)),0)+f.reduce((t,x)=>t+x.amt,0),0);
   if(ui.pv==='inv')return `<div class="fixframe payframe">`+head('수금',`${SALE?'':`<button class="btn" data-a="payDb" title="수금DB 폴더의 새 엑셀(수금·세금계산서)을 읽어 자동 반영${S.dbAt?' · 마지막 '+new Date(S.dbAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}">🔄 수금DB 업데이트</button><button class="btn g" data-a="payDbPick" title="수금DB 폴더 다시 고르기">📂</button>`}<button class="btn g" data-a="payRep">📊 보고서</button>${SALE?'<button class="btn g" data-a="payTpl">📄 양식 받기</button>':''}<button class="btn g" data-a="payUp" title="CMS 수납내역·세금계산서 발행내역 또는 양식 엑셀">📥 엑셀 올리기</button>`,paySeg())+vInv()+`</div>`;
   return `<div class="fixframe payframe">`+head('수금',`${SALE?'':`<button class="btn" data-a="payDb" title="수금DB 폴더의 새 엑셀(수금·세금계산서)을 읽어 자동 반영${S.dbAt?' · 마지막 '+new Date(S.dbAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'}):''}">🔄 수금DB 업데이트</button><button class="btn g" data-a="payDbPick" title="수금DB 폴더 다시 고르기">📂</button>`}<button class="btn g" data-a="payRep">📊 보고서</button>${SALE?'<button class="btn g" data-a="payTpl">📄 양식 받기</button>':''}<button class="btn g" data-a="payUp" title="CMS 수납내역·세금계산서 발행내역 또는 양식 엑셀">📥 엑셀 올리기</button>`,paySeg())+`
@@ -1219,7 +1221,7 @@ function vPay(){
       <span class="ktag">기장료</span><button class="pst chip ${p?p.cls:''}" data-paycell="${c.id}|${ym}">${p?(st==='paid'?(cell.a?wv(cell.a,c):'입금'):p.n):'—'}</button></div>`};
     const P=arr.filter(c=>pstat(pcell(c.id,ym))==='paid'),O=arr.filter(c=>{const t=pstat(pcell(c.id,ym));return t!=='paid'&&t!=='unpaid'});
     const feeU=(S.fees||[]).filter(f=>f.st!=='paid');const uids=[...new Set(allU.map(x=>x.c.id).concat(feeU.map(f=>f.cid)))];
-    const UL=uids.map(id=>({c:cl(id),l:unpaidList(id),f:feeOpen(id)})).filter(x=>x.c);
+    const UL=uids.map(id=>({c:cl(id),l:unpaidList(id,lim),f:feeOpen(id)})).filter(x=>x.c);
     const tot=UL.reduce((a,{c,l,f})=>a+l.reduce((t,k)=>t+((S.pay[c.id][k]||{}).u||(c.fee?Math.round(c.fee*1.1):0)),0)+f.reduce((t,x)=>t+x.amt,0),0);
     const feeP=(S.fees||[]).filter(f=>f.st==='paid'&&String(f.paidAt||'').slice(2,4)+String(f.paidAt||'').slice(5,7)===ym);
     const urow=({c,l,f})=>{const sum=l.reduce((t,k)=>t+((S.pay[c.id][k]||{}).u||(c.fee?Math.round(c.fee*1.1):0)),0)+f.reduce((t,x)=>t+x.amt,0),m=(pcell(c.id,ym)||{}).m;
