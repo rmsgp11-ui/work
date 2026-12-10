@@ -1148,13 +1148,22 @@ function repCalc(Y){const D=repData(Y),{rows,T}=D;
   if(noFee.length||blank.length)pts.push(`기장료 미입력 ${noFee.length}곳, 수금 표시가 비어 있는 곳 ${blank.length}곳은 자료를 채워야 정확해져요.`);
   return Object.assign(D,{due,longD,under,over,noFee,blank,rate,pts});}
 const RDK=Y=>KEY+'.repDraft3.'+Y;
+/* 보고서 수정본: 표 전체(html)를 얼려 두지 않고, 고친 '내용 칸'만 (표 번호|업체명)으로 저장 → 열 때마다 최신 자료로 다시 만들고 고친 칸만 덮어씀 */
+function repCells(root){const m={};root.querySelectorAll('table').forEach((tb,ti)=>tb.querySelectorAll('td.rtxt').forEach(td=>{const tr=td.closest('tr');const nm=tr&&tr.cells[0]?tr.cells[0].textContent.trim():'';m[ti+'|'+nm]=td.innerHTML;}));return m;}
+function repNotesOf(d,Y){if(!d)return null;if(d.notes)return d.notes;if(!d.html)return null;
+  const o=document.createElement('div');o.innerHTML=d.html;const f=document.createElement('div');f.innerHTML=repHTML(Y,repCalc(Y));const a=repCells(o),b=repCells(f),n={};
+  for(const k in a)if(k in b&&a[k]!==b[k])n[k]=a[k];return n;}
 function payRep(){ui.ry=ui.ry||String(curYM()).slice(0,2);const Y=ui.ry;let d=null;try{d=JSON.parse(localStorage.getItem(RDK(Y))||'null');}catch(e){}
+  let notes=repNotesOf(d,Y);if(notes&&!Object.keys(notes).length)notes=null;
   $('#mbox').classList.add('mbw','mbx');
-  $('#mbox').innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">20${Y}년 수금 보고서 <span style="font-size:13px;font-weight:500;color:var(--sub)">(기준일: ${d?esc(d.at):todayStr()})</span></h3><button class="nb" data-repy="-1">‹</button><button class="nb" data-repy="1">›</button>
-    <span id="repMark" style="font-size:12px;color:var(--sub)">${d?'✏️ 수정본 ('+esc(d.saved)+' 저장)':'✏️ 내용 칸만 고칠 수 있어요 (금액은 자료 그대로)'}</span>
-    <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${d?'<button class="btn g s" data-a="repReset" title="수정한 내용을 버리고 최신 자료로 다시 만들기">원래대로</button>':''}<button class="btn g s" data-a="repXls">엑셀로 저장</button><button class="btn g s" data-a="repPrint">인쇄 / PDF</button><button class="btn s" data-a="modalClose">닫기</button></span></div>
-    <div id="repBody" spellcheck="false" style="max-height:76vh;overflow:auto;padding-right:4px">${d?d.html:repHTML(Y,repCalc(Y))}</div>`;$('#modal').classList.add('on');
-  const b=$('#repBody');b.querySelectorAll('td.rtxt').forEach(e=>{e.contentEditable='true';e.classList.add('redit');});let t;b.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{const o={at:(d&&d.at)||todayStr(),saved:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),html:b.innerHTML};d=o;try{localStorage.setItem(RDK(Y),JSON.stringify(o));}catch(e){}const m=$('#repMark');if(m)m.textContent='✏️ 수정본 ('+o.saved+' 저장)';},500);});}
+  $('#mbox').innerHTML=`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">20${Y}년 수금 보고서 <span style="font-size:13px;font-weight:500;color:var(--sub)">(기준일: ${todayStr()})</span></h3><button class="nb" data-repy="-1">‹</button><button class="nb" data-repy="1">›</button>
+    <span id="repMark" style="font-size:12px;color:var(--sub)">${notes?'✏️ 고친 내용 칸 '+Object.keys(notes).length+'개 유지 (금액은 최신 자료)':'✏️ 내용 칸만 고칠 수 있어요 (금액은 자료 그대로)'}</span>
+    <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">${notes?'<button class="btn g s" data-a="repReset" title="고친 내용 칸을 버리고 처음 문구로">원래대로</button>':''}<button class="btn g s" data-a="repXls">엑셀로 저장</button><button class="btn g s" data-a="repPrint">인쇄 / PDF</button><button class="btn s" data-a="modalClose">닫기</button></span></div>
+    <div id="repBody" spellcheck="false" style="max-height:76vh;overflow:auto;padding-right:4px">${repHTML(Y,repCalc(Y))}</div>`;$('#modal').classList.add('on');
+  const b=$('#repBody');const base=repCells(b);
+  if(notes)b.querySelectorAll('table').forEach((tb,ti)=>tb.querySelectorAll('td.rtxt').forEach(td=>{const tr=td.closest('tr');const k=ti+'|'+(tr&&tr.cells[0]?tr.cells[0].textContent.trim():'');if(k in notes)td.innerHTML=notes[k];}));
+  if(d&&d.html&&!d.notes){try{if(notes)localStorage.setItem(RDK(Y),JSON.stringify({saved:d.saved,notes}));else localStorage.removeItem(RDK(Y));}catch(e){}}
+  b.querySelectorAll('td.rtxt').forEach(e=>{e.contentEditable='true';e.classList.add('redit');});let t;b.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{const cur=repCells(b),n=Object.assign({},notes||{});for(const k in cur){if(cur[k]!==base[k])n[k]=cur[k];else delete n[k];}notes=n;const o={saved:new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),notes:n};try{if(Object.keys(n).length)localStorage.setItem(RDK(Y),JSON.stringify(o));else localStorage.removeItem(RDK(Y));}catch(e){}const m=$('#repMark');if(m)m.textContent='✏️ 고친 내용 칸 저장 ('+o.saved+')';},500);});}
 function repReset(){if(!confirm('수정한 내용을 버리고 최신 자료로 다시 만들까요?'))return;localStorage.removeItem(RDK(ui.ry));payRep();}
 function repSplit(R){const S2=(t,c)=>spl(t,c);const rows=R.rows.map(r=>({r,b:S2(r.b,r.c),b0:S2(r.b0,r.c),fbA:S2(r.fbA,r.c),fbE:S2(r.fbE,r.c),a:S2(r.a,r.c),a0:S2(r.a0,r.c),fa:S2(r.fa,r.c),faA:S2(r.faA,r.c),faE:S2(r.faE,r.c),u:S2(r.u,r.c),ua:S2(r.uAll,r.c),i:[r.iss,itax(r.iss,r.c)]}));
   const sum=k=>rows.reduce((t,x)=>[t[0]+x[k][0],t[1]+x[k][1]],[0,0]);return {rows,T:{b:sum('b'),b0:sum('b0'),fbA:sum('fbA'),fbE:sum('fbE'),a:sum('a'),a0:sum('a0'),fa:sum('fa'),faA:sum('faA'),faE:sum('faE'),u:sum('u'),ua:sum('ua'),i:sum('i')}};}
