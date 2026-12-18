@@ -150,8 +150,10 @@ function keys(){
   }
   KEYS.sort((a,b)=>b[0].length-a[0].length);return KEYS;
 }
-function detect(text){const t=N(text);if(!t)return '';const hit=keys().find(([k])=>t.includes(k));return hit?hit[1]:'';}
-function autoHint(){const el=$('#auto');if(!el)return;const sel=$('#ccl').value,d=detect($('#ctext').value);
+function detectAll(text){const t=N(text);if(!t)return [];const K=keys(),h=K.find(([k])=>t.includes(k));if(!h)return [];return [...new Set(K.filter(([k])=>k.length===h[0].length&&t.includes(k)).map(x=>x[1]))];}
+function detect(text){const a=detectAll(text);return a.length===1?a[0]:'';}
+function autoHint(){const el=$('#auto');if(!el)return;const sel=$('#ccl').value,all=detectAll($('#ctext').value),d=all.length===1?all[0]:'';
+  if(!sel&&all.length>1){el.innerHTML='→ 어느 거래처예요? '+all.map(n=>`<button class="btn g s" data-pick="${esc(n)}">${esc(n)}</button>`).join(' ');return;}
   const c=sel||d||ui.client;el.innerHTML=c?`→ <b>${esc(c)}</b>${sel?'':d?' (글에서 찾음)':' (보고 있는 거래처)'}`:'→ <b>(공통)</b> 업체명이나 대표님 이름을 쓰면 자동으로 들어가요';}
 
 /* 상태 계산 */
@@ -225,6 +227,7 @@ function card(x){
 const iref=id=>FS.doc(db,'collab',ROOM,'items',id);
 async function post(){
   const t=$('#ctext').value.trim();if(!t)return;
+  if(!$('#ccl').value&&detectAll(t).length>1){alert('글에 해당하는 거래처가 여러 곳이에요. 위에서 하나 골라 주세요.');return;}
   const c=$('#ccl').value||detect(t)||ui.client||COMMON;ui.pick='';
   const kind=ui.kind||(myRole()==='cpa'?'req':'rep');
   $('#ctext').value='';
@@ -245,6 +248,7 @@ document.addEventListener('click',async e=>{
   try{
     if(t.id==='login'||t.id==='mk'||t.id==='jb'||t.id==='rs'||t.dataset.r)return;
     if(t.dataset.c!==undefined){ui.client=t.dataset.c;localStorage.setItem('collab.client',ui.client);ui.side=false;draw();window.scrollTo(0,0);return;}
+    if(t.dataset.pick){ui.pick=t.dataset.pick;$('#ccl').value=ui.pick;autoHint();return;}
     if(t.dataset.f){ui.f=t.dataset.f;draw();return;}
     if(t.dataset.k){ui.kind=t.dataset.k;draw();return;}
     if(t.dataset.x){await act(t.dataset.x,t.dataset.id);return;}
