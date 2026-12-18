@@ -1249,7 +1249,7 @@ const collabRoom=()=>localStorage.getItem('collab.room')||'';
 function vCollab(){return `<iframe id="collabF" src="talk.html" style="width:100%;height:calc(100vh - 40px);border:0;border-radius:12px;background:var(--panel)"></iframe>`;}
 function collabWatch(){
   const R=collabRoom();if(!F||!user||!R)return;
-  if(Date.now()-collabClientsAt>6e5){collabClientsAt=Date.now();const names=S.clients.filter(c=>c.status!=='폐업').map(c=>c.name);F.FS.updateDoc(F.FS.doc(F.db,'collab',R),{clients:F.FS.arrayUnion(...names)}).catch(()=>{});}
+  if(Date.now()-collabClientsAt>6e5){collabClientsAt=Date.now();const act=S.clients.filter(c=>c.status!=='폐업'),names=act.map(c=>c.name),cinfo=act.map(c=>({n:c.name,ceo:c.ceo||'',ct:c.contact||''}));F.FS.updateDoc(F.FS.doc(F.db,'collab',R),{clients:F.FS.arrayUnion(...names),cinfo}).catch(()=>{});}
   if(collabUn)return;
   collabUn=F.FS.onSnapshot(F.FS.query(F.FS.collection(F.db,'collab',R,'items'),F.FS.where('status','==','open')),s=>{const n=s.docs.filter(d=>d.data().by!==user.uid).length;if(n!==collabN.req){collabN.req=n;render();}},()=>{});
 }
