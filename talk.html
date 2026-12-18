@@ -7,68 +7,72 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
-:root{--bg:#f4f5f7;--panel:#fff;--ink:#111827;--sub:#6b7280;--mute:#9ca3af;--line:#e5e7eb;--soft:#f3f4f6;--acc:#1e3a8a;--acc2:#eef2ff;--grn:#047857;--grn2:#ecfdf5;--amb:#b45309;--amb2:#fffbeb;--red:#b91c1c;--red2:#fef2f2;--r:12px}
+:root{--bg:#f4f5f7;--panel:#fff;--ink:#111827;--sub:#6b7280;--mute:#9ca3af;--line:#e5e7eb;--soft:#f3f4f6;--acc:#1e3a8a;--acc2:#eef2ff;--grn:#047857;--grn2:#ecfdf5;--red:#b91c1c;--red2:#fef2f2;--me:#fef08a;--chat:#b2c7d9}
 *{box-sizing:border-box}
+html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.01em}
 button{font:inherit;border:0;background:none;cursor:pointer;color:inherit}
-input,textarea,select{font:inherit;color:inherit}
-.top{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.top h1{font-size:17px;margin:0;font-weight:800}
-.top .me{margin-left:auto;font-size:13px;color:var(--sub);display:flex;gap:8px;align-items:center}
-.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:14px;white-space:nowrap}
+input,textarea{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:14px}
 .btn.g{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
-.btn.s{padding:5px 10px;font-size:13px;border-radius:8px}
-.btn.ok{background:var(--grn)}
-.wrap{display:grid;grid-template-columns:260px 1fr;min-height:calc(100vh - 56px)}
-.side{border-right:1px solid var(--line);background:var(--panel);padding:10px;overflow:auto;max-height:calc(100vh - 56px);position:sticky;top:56px}
-.side input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--bg)}
-.cl{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 9px;border-radius:8px;font-size:14px}
-.cl:hover{background:var(--soft)}.cl.on{background:var(--acc2);color:var(--acc);font-weight:700}
-.cl .n{margin-left:auto;display:flex;gap:3px}
-.b{font-size:11px;font-weight:800;border-radius:99px;padding:0 7px;line-height:18px}
-.b.req{background:var(--red2);color:var(--red)}.b.rev{background:var(--amb2);color:var(--amb)}.b.new{background:var(--acc);color:#fff}
-.main{padding:14px 18px 60px;max-width:900px;width:100%}
-.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.filters button{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px;font-weight:600}
-.filters button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
-.compose textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical;background:var(--bg)}
-.compose .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
-.seg button{padding:6px 12px;font-size:13px;font-weight:700}
-.seg button.on{background:var(--acc);color:#fff}
-select.sel{padding:6px 9px;border:1px solid var(--line);border-radius:9px;background:var(--panel);max-width:260px}
-.it{border-left:4px solid var(--line)}
-.it.req{border-left-color:var(--red)}.it.req.done{border-left-color:var(--grn)}
-.it.rep{border-left-color:var(--acc)}
-.it.unread{box-shadow:0 0 0 2px var(--acc2)}
-.ih{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--sub)}
-.chip{font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--soft);color:var(--ink)}
-.chip.req{background:var(--red2);color:var(--red)}.chip.rep{background:var(--acc2);color:var(--acc)}.chip.ok{background:var(--grn2);color:var(--grn)}.chip.amb{background:var(--amb2);color:var(--amb)}
-.ih .who{font-weight:700;color:var(--ink)}
-.ih .tm{margin-left:auto}
-.tx{white-space:pre-wrap;margin:6px 0 4px;word-break:break-word}
-.acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
-.st{font-size:13px;color:var(--grn);font-weight:600}
-.cm{font-size:13px;background:var(--soft);border-radius:8px;padding:6px 9px;margin-top:6px}
-.cm b{margin-right:6px}
-.cin{display:flex;gap:6px;margin-top:6px}
-.cin input{flex:1;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.del{font-size:12px;color:var(--mute)}
-.empty{color:var(--sub);text-align:center;padding:30px 0}
-.gate{min-height:100vh;display:grid;place-items:center;padding:20px}
-.gate .card{max-width:420px;text-align:center;padding:26px}
-.gate h2{margin:0 0 8px}
-.gate p{color:var(--sub)}
-.gate input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;margin:6px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .note{font-size:13px;color:var(--sub)}
-.mtoggle{display:none}
+.gate{min-height:100vh;display:grid;place-items:center;padding:20px}
+.gate .card{max-width:420px;text-align:center;padding:26px}.gate h2{margin:0 0 8px}.gate p{color:var(--sub)}
+.gate input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;margin:6px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.seg button{padding:6px 12px;font-size:13px;font-weight:700}.seg button.on{background:var(--acc);color:#fff}
+.shell{display:grid;grid-template-columns:300px 1fr;height:100vh}
+.side{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:10px 8px}
+.sh{display:flex;align-items:center;padding:4px 8px 10px;font-size:16px}
+.ic{margin-left:auto;font-size:20px;width:34px;height:34px;border-radius:8px}.ic:hover{background:var(--soft)}
+.menu{background:var(--soft);border-radius:10px;margin:0 4px 8px;padding:4px;display:flex;flex-direction:column}
+.menu button{text-align:left;padding:8px 10px;border-radius:8px;font-size:14px}.menu button:hover{background:var(--panel)}
+.warn{display:block;width:calc(100% - 8px);margin:0 4px 8px;padding:8px;border-radius:9px;background:var(--red2);color:var(--red);font-size:13px;font-weight:700}
+#cq{width:calc(100% - 8px);margin:0 4px 6px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.rm{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px;border-radius:10px}
+.rm:hover{background:var(--soft)}.rm.on{background:var(--acc2)}
+.av{flex:none;width:38px;height:38px;border-radius:14px;background:#dbe4f0;display:grid;place-items:center;font-weight:800;color:#335}
+.rt{flex:1;min-width:0;display:flex;flex-direction:column}.rt b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rt em{font-style:normal;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.rs i{font-style:normal;font-size:11px;color:var(--mute)}
+.b{font-size:11px;font-weight:800;border-radius:99px;padding:0 7px;line-height:18px}.b.req{background:var(--red2);color:var(--red)}.b.new{background:#ef4444;color:#fff}
+.room{display:flex;flex-direction:column;height:100vh;background:var(--chat);min-width:0}
+.rh{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(255,255,255,.55);font-size:16px}
+.back{display:none;margin:0}
+.fl{font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;background:var(--panel)}.fl.on{background:var(--red);color:#fff}
+.feed{flex:1;overflow:auto;padding:10px 14px 16px}
+.day{text-align:center;margin:14px 0 8px;font-size:12px;color:#fff}.day::before{content:'';}
+.day{background:rgba(0,0,0,.15);border-radius:99px;width:max-content;padding:2px 12px;margin-left:auto;margin-right:auto}
+.msg{margin-top:10px;display:flex;flex-direction:column}.msg.cont{margin-top:3px}
+.msg.me{align-items:flex-end}.msg.you{align-items:flex-start}
+.nm{font-size:12px;color:#374151;margin:0 0 3px 4px}
+.line{display:flex;align-items:flex-end;gap:5px;max-width:78%}
+.bb{background:var(--panel);border-radius:4px 14px 14px 14px;padding:7px 11px;min-width:0;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.me .bb{background:var(--me);border-radius:14px 4px 14px 14px}
+.bb.req{border:2px solid #f87171}.bb.req.done{border-color:#34d399}
+.tx{white-space:pre-wrap;word-break:break-word}
+.ct{display:inline-block;font-size:11px;font-weight:800;color:var(--acc);background:var(--acc2);border-radius:6px;padding:0 6px;margin:0 4px 3px 0;cursor:pointer}
+.rqt{display:inline-block;font-size:11px;font-weight:800;color:var(--red);margin-bottom:3px}
+.meta{font-size:11px;color:#4b5563;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end}
+.unr{color:#d97706;font-weight:800;font-size:12px}
+.pend{margin-top:6px;font-size:12px;color:var(--red);font-weight:700;display:flex;gap:8px;align-items:center}
+.ok{margin-top:6px;font-size:12px;color:var(--grn);font-weight:700}
+.do{background:var(--grn);color:#fff;border-radius:8px;padding:3px 10px;font-weight:700;font-size:12px}
+.lk{font-size:12px;color:var(--mute);text-decoration:underline}.del{text-decoration:none;font-size:15px;opacity:0;padding:0 2px}.line:hover .del{opacity:1}
+.cm{font-size:12px;border-top:1px dashed var(--line);margin-top:5px;padding-top:4px;color:#374151}
+.empty{text-align:center;color:#334155;margin-top:30vh}
+.inp{background:var(--panel);border-top:1px solid var(--line);padding:6px 10px 10px}
+.auto{font-size:12px;color:var(--sub);min-height:4px;padding:0 4px 4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pk{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 9px;font-weight:700;background:var(--soft)}
+.inp .row{display:flex;gap:8px;align-items:flex-end}
+.inp textarea{flex:1;resize:none;border:0;outline:0;padding:8px 4px;max-height:160px;background:transparent}
+.rq{font-size:12px;font-weight:800;padding:6px 9px;border-radius:9px;border:1px solid var(--line);color:var(--sub);white-space:nowrap}.rq.on{background:var(--red2);color:var(--red);border-color:#fca5a5}
+.send{background:var(--me);font-weight:800;padding:8px 14px;border-radius:9px}
 @media(max-width:760px){
-  .wrap{grid-template-columns:1fr}
-  .side{position:static;max-height:none;border-right:0;border-bottom:1px solid var(--line);display:none}
-  .side.open{display:block}
-  .mtoggle{display:inline-flex}
-  .main{padding:12px}
+  .shell{grid-template-columns:1fr}
+  .shell .room{display:none}.shell.chat .side{display:none}.shell.chat .room{display:flex}
+  .back{display:block}
+  .line{max-width:88%}
+  .room,.shell{height:100dvh}
 }
 </style>
 </head>
@@ -90,10 +94,10 @@ const fmt=t=>{if(!t)return '';const d=new Date(t),n=new Date();const same=d.toDa
 const hm=location.hash.match(/r=([a-z0-9]{10,})/);
 if(hm){localStorage.setItem('collab.room',hm[1]);history.replaceState(null,'',location.pathname);}
 let ROOM=localStorage.getItem('collab.room')||'';
-let user=null,room=null,items=[],unsubs=[];
-const ui={pick:'',client:localStorage.getItem('collab.client')||'',f:'all',q:'',kind:null,side:false};
-const seenKey=()=>'collab.seen.'+ROOM;
-let seen=+localStorage.getItem(seenKey())||0;
+let user=null,room=null,items=[],unsubs=[],loaded=false;
+const ui={pick:'',client:localStorage.getItem('collab.client')||'',f:'all',q:'',open:false,req:null};
+const seenKey=()=>'collab.seen2.'+ROOM;
+const getSeen=()=>{try{return JSON.parse(localStorage.getItem(seenKey())||'{}')}catch(e){return {}}};
 const SELF_EMBED=window.top!==window.self;
 
 function gate(html){$('#app').innerHTML=`<div class="gate"><div class="card">${html}</div></div>`;}
@@ -131,11 +135,40 @@ async function start(){
     return;
   }
   unsubs.push(FS.onSnapshot(rref,s=>{room=s.data()||room;draw();}));
-  unsubs.push(FS.onSnapshot(FS.query(FS.collection(db,'collab',ROOM,'items'),FS.orderBy('at','desc'),FS.limit(800)),s=>{items=s.docs.map(d=>({id:d.id,...d.data()}));draw();},e=>gate('<p>불러오지 못했어요 ('+esc(e.code)+')</p>')));
+  unsubs.push(FS.onSnapshot(FS.query(FS.collection(db,'collab',ROOM,'items'),FS.orderBy('at','desc'),FS.limit(800)),s=>{const first=!loaded;items=s.docs.map(d=>({id:d.id,...d.data()}));if(!first)s.docChanges().forEach(c=>{if(c.type==='added'){const x=c.doc.data();if(x.by!==user.uid)notify(x);}});loaded=true;draw();},e=>gate('<p>불러오지 못했어요 ('+esc(e.code)+')</p>')));
 }
 function resetRoom(){localStorage.removeItem('collab.room');ROOM='';start();}
 
-/* 글에서 거래처 찾기: 업체명(㈜·주식회사 빼고, 띄어쓰기 무시)·대표·담당자 이름 */
+/* 상태 계산 */
+const isReq=x=>x.kind==='req';
+const pendReq=x=>isReq(x)&&x.status!=='done';
+const ck=x=>x.client||COMMON;
+function isNew(x,S){S=S||getSeen();return x.by!==user.uid&&x.at>Math.max(S['*']||0,S[ck(x)]||0);}
+const nice=n=>/@/.test(n||'')?'':n;
+const whoName=x=>nice(x.byName)||(room.members&&room.members[x.by]&&nice(room.members[x.by].name))||ROLES[room.members&&room.members[x.by]&&room.members[x.by].role]||'상대';
+function clientsAll(){
+  const s=new Set((room.clients||[]).filter(Boolean));items.forEach(x=>s.add(ck(x)));s.delete(COMMON);
+  return [COMMON,...[...s].sort((a,b)=>a.localeCompare(b,'ko'))];
+}
+/* 지금 보고 있는 대화는 읽음 처리 + 상대 처리내용은 자동 '읽음(검토)' */
+function markRead(){
+  if(document.hidden||!items.length)return;
+  if(window.innerWidth<=760&&!ui.open)return;
+  const S=getSeen(),k=ui.client||'*',now=Date.now();
+  const vis=items.filter(x=>!ui.client||ck(x)===ui.client);
+  const top=Math.max(0,...vis.map(x=>x.at));
+  if(top>(S[k]||0)){S[k]=Math.max(top,now);localStorage.setItem(seenKey(),JSON.stringify(S));}
+  vis.filter(x=>x.by!==user.uid&&!isReq(x)&&!x.reviewed).slice(0,30).forEach(x=>FS.updateDoc(iref(x.id),{reviewed:true,revAt:now,revBy:user.uid,revName:myName()}).catch(()=>{}));
+}
+/* 알림: 소리 + 윈도우 알림 */
+let actx=null;
+function beep(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+.35);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.35);}catch(e){}}
+function notify(x){
+  if(!document.hidden&&(!ui.client||ck(x)===ui.client))return;
+  beep();
+  if(window.Notification&&Notification.permission==='granted'){try{const n=new Notification(`${whoName(x)} · ${ck(x)}`,{body:(isReq(x)?'📌 ':'')+String(x.text).slice(0,120),tag:'collab',icon:'icon-192.png'});n.onclick=()=>{window.focus();ui.client=ck(x)===COMMON&&!x.client?COMMON:ck(x);ui.open=true;draw();n.close();};}catch(e){}}
+}
+/* 글에서 거래처 찾기 */
 const N=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 let keysAt=null,KEYS=[];
 function keys(){
@@ -151,129 +184,124 @@ function keys(){
   KEYS.sort((a,b)=>b[0].length-a[0].length);return KEYS;
 }
 function detectAll(text){const t=N(text);if(!t)return [];const K=keys(),h=K.find(([k])=>t.includes(k));if(!h)return [];return [...new Set(K.filter(([k])=>k.length===h[0].length&&t.includes(k)).map(x=>x[1]))];}
-function detect(text){const a=detectAll(text);return a.length===1?a[0]:'';}
-function autoHint(){const el=$('#auto');if(!el)return;const sel=$('#ccl').value,all=detectAll($('#ctext').value),d=all.length===1?all[0]:'';
-  if(!sel&&all.length>1){el.innerHTML='→ 어느 거래처예요? '+all.map(n=>`<button class="btn g s" data-pick="${esc(n)}">${esc(n)}</button>`).join(' ');return;}
-  const c=sel||d||ui.client;el.innerHTML=c?`→ <b>${esc(c)}</b>${sel?'':d?' (글에서 찾음)':' (보고 있는 거래처)'}`:'→ <b>(공통)</b> 업체명이나 대표님 이름을 쓰면 자동으로 들어가요';}
-
-/* 상태 계산 */
-const isReq=x=>x.kind==='req';
-const pendReq=x=>isReq(x)&&x.status!=='done';
-const pendRev=x=>!isReq(x)&&!x.reviewed;
-const isNew=x=>x.by!==user.uid&&(x.upd||x.at)>seen;
-function clientsAll(){
-  const s=new Set((room.clients||[]).filter(Boolean));items.forEach(x=>s.add(x.client||COMMON));s.delete(COMMON);
-  return [COMMON,...[...s].sort((a,b)=>a.localeCompare(b,'ko'))];
+function target(text){
+  if(ui.pick)return {c:ui.pick};
+  const all=detectAll(text);
+  if(all.length===1&&all[0]!==ui.client)return {c:all[0],auto:1};
+  if(all.length>1&&!all.includes(ui.client))return {many:all};
+  return {c:ui.client||COMMON,here:1};
 }
-function counts(){const c={};items.forEach(x=>{const k=x.client||COMMON;c[k]=c[k]||{req:0,rev:0,nw:0,all:0};c[k].all++;if(pendReq(x))c[k].req++;if(pendRev(x))c[k].rev++;if(isNew(x))c[k].nw++;});return c;}
+function autoHint(){const el=$('#auto');if(!el)return;const tx=$('#ctext').value,t=target(tx);
+  if(t.many){el.innerHTML='어느 거래처예요? '+t.many.map(n=>`<button class="pk" data-pick="${esc(n)}">${esc(n)}</button>`).join('');return;}
+  el.innerHTML=!tx.trim()&&!ui.pick?'':t.auto||ui.pick?`→ <b>${esc(t.c)}</b> 대화로 보내요 ${ui.pick?'<button class="pk" data-pick="">자동</button>':''}`:ui.client?'':`→ <b>(공통)</b> · 업체명이나 대표님 이름을 쓰면 그 거래처로 가요`;}
 
-let keepFocus=null;
+function rooms(){
+  const S=getSeen(),m={};
+  clientsAll().forEach(n=>m[n]={n,last:null,nw:0,req:0});
+  items.forEach(x=>{const r=m[ck(x)];if(!r)return;if(!r.last||x.at>r.last.at)r.last=x;if(isNew(x,S))r.nw++;if(pendReq(x))r.req++;});
+  return Object.values(m).sort((a,b)=>(b.last?b.last.at:0)-(a.last?a.last.at:0)||a.n.localeCompare(b.n,'ko'));
+}
 function draw(){
   if(!room||!user)return;
-  const role=myRole(),cnt=counts(),q=ui.q.trim().toLowerCase();
-  const tot={req:items.filter(pendReq).length,rev:items.filter(pendRev).length,nw:items.filter(isNew).length};
-  document.title=(tot.nw?`(${tot.nw}) `:'')+'거래처 소통방';
-  try{localStorage.setItem('collab.badge',JSON.stringify({req:tot.req,rev:tot.rev,nw:tot.nw,at:Date.now()}));}catch(e){}
-  const kind=ui.kind||(role==='cpa'?'req':'rep');
-  const cls=clientsAll().filter(n=>!q||n.toLowerCase().includes(q));
-  let list=items.filter(x=>!ui.client||(x.client||COMMON)===ui.client);
-  if(ui.f==='req')list=list.filter(pendReq);else if(ui.f==='rev')list=list.filter(pendRev);else if(ui.f==='done')list=list.filter(x=>isReq(x)?x.status==='done':x.reviewed);else if(ui.f==='new')list=list.filter(isNew);
-  const others=Object.entries(room.members||{}).filter(([k])=>k!==user.uid).map(([,m])=>m.name+'('+(ROLES[m.role]||'')+')');
-  const ta=$('#ctext'),draft=ta?ta.value:'',cdraft={};document.querySelectorAll('[data-cin]').forEach(i=>{if(i.value)cdraft[i.dataset.cin]=i.value;});
-  const af=document.activeElement&&(document.activeElement.id||document.activeElement.dataset.cin);
+  const role=myRole(),q=ui.q.trim().toLowerCase(),S=getSeen();
+  const R=rooms(),totNw=items.filter(x=>isNew(x,S)).length,totReq=items.filter(pendReq).length;
+  document.title=(totNw?`(${totNw}) `:'')+'거래처 소통방';
+  const list=R.filter(r=>!q||r.n.toLowerCase().includes(q)||N(r.n).includes(N(q)));
+  let feed=items.filter(x=>!ui.client||ck(x)===ui.client);
+  if(ui.f==='req')feed=feed.filter(pendReq);
+  feed=feed.slice(0,300).reverse();
+  const others=Object.entries(room.members||{}).filter(([k])=>k!==user.uid).map(([,m])=>(nice(m.name)||ROLES[m.role]));
+  const ta=$('#ctext'),draft=ta?ta.value:'',fe=$('#feed'),atBottom=!fe||fe.scrollHeight-fe.scrollTop-fe.clientHeight<80,prevTop=fe?fe.scrollTop:0,same=ui._lastC===ui.client;ui._lastC=ui.client;
+  const af=document.activeElement&&document.activeElement.id;
+  const req=ui.req===null?role==='cpa':ui.req;
+  const title=ui.client||'전체 대화';
   $('#app').innerHTML=`
-  <div class="top"><button class="btn g s mtoggle" data-a="side">🏢 거래처</button><h1>💬 거래처 소통방</h1>
-    <span class="chip req">처리 대기 ${tot.req}</span><span class="chip amb">검토 대기 ${tot.rev}</span>
-    <div class="me">${others.length?'함께: '+esc(others.join(', '))+' · ':'<b style="color:var(--red)">아직 상대가 안 들어왔어요 →</b>'}<button class="btn g s" data-a="invite">🔗 초대 링크</button><span>${esc(myName())} (${ROLES[role]})</span>${SELF_EMBED?'':'<button class="btn g s" data-a="logout">로그아웃</button>'}</div></div>
-  <div class="wrap">
-    <div class="side ${ui.side?'open':''}"><input id="cq" placeholder="거래처 찾기" value="${esc(ui.q)}">
-      <button class="cl ${!ui.client?'on':''}" data-c="">전체 거래처<span class="n">${tot.nw?`<span class="b new">${tot.nw}</span>`:''}</span></button>
-      ${cls.map(n=>{const c=cnt[n]||{};return `<button class="cl ${ui.client===n?'on':''}" data-c="${esc(n)}">${esc(n)}<span class="n">${c.nw?`<span class="b new" title="새 글">${c.nw}</span>`:''}${c.req?`<span class="b req" title="처리 대기">${c.req}</span>`:''}${c.rev?`<span class="b rev" title="검토 대기">${c.rev}</span>`:''}</span></button>`}).join('')}
-      ${q&&!cls.includes(ui.q.trim())?`<button class="cl" data-c="${esc(ui.q.trim())}">＋ "${esc(ui.q.trim())}" 새 거래처로</button>`:''}
+  <div class="shell ${ui.open?'chat':''}">
+    <div class="side">
+      <div class="sh"><b>💬 거래처 소통방</b><button class="ic" data-a="menu" title="설정">⋯</button></div>
+      ${ui.menu?`<div class="menu"><button data-a="invite">🔗 초대 링크 복사</button><button data-a="rename">✏️ 내 이름 바꾸기 (${esc(nice(myName())||'미설정')})</button><button data-a="noti">🔔 윈도우 알림 켜기</button>${SELF_EMBED?'':'<button data-a="logout">로그아웃</button>'}<div class="note" style="padding:6px 10px">${others.length?'함께: '+esc(others.join(', ')):'아직 상대가 안 들어왔어요. 초대 링크를 보내 주세요.'}</div></div>`:''}
+      ${!others.length?'<button class="warn" data-a="invite">아직 회계사님이 안 들어왔어요 · 초대 링크 복사</button>':''}
+      <input id="cq" placeholder="거래처 찾기" value="${esc(ui.q)}">
+      <button class="rm ${!ui.client?'on':''}" data-c=""><span class="av">전</span><span class="rt"><b>전체 대화</b><em>${totReq?`처리 대기 ${totReq}건`:'모든 거래처 글'}</em></span>${totNw?`<span class="b new">${totNw}</span>`:''}</button>
+      ${list.map(r=>`<button class="rm ${ui.client===r.n?'on':''}" data-c="${esc(r.n)}"><span class="av">${esc(r.n===COMMON?'공':r.n.replace(/\(주\)|㈜|주식회사|\(|\)|\s/g,'').slice(0,1))}</span><span class="rt"><b>${esc(r.n)}</b><em>${r.last?esc(String(r.last.text).slice(0,40)):'&nbsp;'}</em></span><span class="rs">${r.last?`<i>${fmt(r.last.at)}</i>`:''}${r.req?`<span class="b req" title="처리 대기">${r.req}</span>`:''}${r.nw?`<span class="b new">${r.nw}</span>`:''}</span></button>`).join('')}
     </div>
-    <div class="main">
-      <div class="card compose">
-        <div class="row"><div class="seg"><button data-k="rep" class="${kind==='rep'?'on':''}">📝 처리 내용 공유</button><button data-k="req" class="${kind==='req'?'on':''}">📌 업무 전달(요청)</button></div>
-          <select class="sel" id="ccl"><option value="">거래처: 자동</option>${clientsAll().map(n=>`<option ${n===ui.pick?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="note" id="auto"></span></div>
-        <textarea id="ctext" placeholder="${kind==='req'?'예) 호야반점 대표님 통화 — 12월 급여에 신규 직원 1명 추가 요청. 입사일 12/15, 월 250만 (업체명·대표님 이름을 쓰면 거래처가 자동으로 잡혀요)':'예) 김○○ 대표님 통화 — 11월 매출자료 요청, 금요일까지 보내 주기로 함 (업체명·대표님 이름을 쓰면 거래처가 자동으로 잡혀요)'}">${esc(draft)}</textarea>
-        <div class="row" style="margin:8px 0 0"><span class="note">${kind==='req'?'상대가 처리하면 ✓ 처리 완료로 바뀌어요.':'상대가 읽고 ✓ 검토를 눌러요.'} (Ctrl+Enter로 올리기)</span><button class="btn" data-a="post" style="margin-left:auto">올리기</button></div>
+    <div class="room">
+      <div class="rh"><button class="ic back" data-a="back">‹</button><b>${esc(title)}</b>
+        <span style="margin-left:auto;display:flex;gap:6px"><button class="fl ${ui.f==='req'?'on':''}" data-f="${ui.f==='req'?'all':'req'}">📌 처리 대기 ${ui.client?(R.find(r=>r.n===ui.client)||{}).req||0:totReq}</button></span></div>
+      <div id="feed" class="feed">${feed.length?feed.map((x,i)=>bubble(x,feed[i-1])).join(''):`<div class="empty">${ui.f==='req'?'처리할 요청이 없어요 👍':'아직 대화가 없어요.<br>아래에 바로 써 보세요.'}</div>`}</div>
+      <div class="inp">
+        <div id="auto" class="auto"></div>
+        <div class="row"><button class="rq ${req?'on':''}" data-a="req" title="요청으로 보내면 상대가 처리 완료를 눌러요">📌 요청</button>
+          <textarea id="ctext" rows="1" placeholder="${req?'처리해 달라고 할 내용 (Enter 보내기, Shift+Enter 줄바꿈)':'통화·처리한 내용 (Enter 보내기, Shift+Enter 줄바꿈)'}"></textarea>
+          <button class="send" data-a="post">보내기</button></div>
       </div>
-      <div class="filters">${[['all','전체'],['new',`새 글 ${tot.nw||''}`],['req','처리 대기 전달사항'],['rev','검토 대기 처리내용'],['done','완료']].map(([k,n])=>`<button data-f="${k}" class="${ui.f===k?'on':''}">${n}</button>`).join('')}
-        ${tot.nw?'<button data-a="seen" style="margin-left:auto">모두 읽음</button>':''}</div>
-      ${list.length?list.map(card).join(''):`<div class="card empty">${ui.f==='req'?'처리할 전달사항이 없어요 👍':ui.f==='rev'?'검토할 처리내용이 없어요 👍':'아직 글이 없어요'}</div>`}
     </div>
   </div>`;
-  if(draft)$('#ctext').value=draft;
+  const t2=$('#ctext');if(draft){t2.value=draft;grow(t2);}
   autoHint();
-  Object.entries(cdraft).forEach(([k,v])=>{const i=document.querySelector(`[data-cin="${k}"]`);if(i)i.value=v;});
-  if(af){const el=document.getElementById(af)||document.querySelector(`[data-cin="${af}"]`);if(el){el.focus();if(el.setSelectionRange&&el.value)el.setSelectionRange(el.value.length,el.value.length);}}
+  const f2=$('#feed');if(f2)f2.scrollTop=(!same||atBottom)?f2.scrollHeight:prevTop;
+  if(af){const el=document.getElementById(af);if(el){el.focus();if(el.setSelectionRange&&el.value)el.setSelectionRange(el.value.length,el.value.length);}}
+  markRead();
 }
-function card(x){
-  const req=isReq(x),mine=x.by===user.uid,done=req&&x.status==='done';
-  const k=req?`<span class="chip req">📌 전달</span>`:`<span class="chip rep">📝 처리</span>`;
-  let st='';
-  if(req)st=done?`<span class="chip ok">✓ 처리 완료</span><span class="st">${esc(x.doneName||'')} · ${fmt(x.doneAt)}${x.doneNote?' — '+esc(x.doneNote):''}</span>`:`<span class="chip req">처리 대기</span>`;
-  else st=x.reviewed?`<span class="chip ok">✓ 검토함</span><span class="st">${esc(x.revName||'')} · ${fmt(x.revAt)}</span>`:`<span class="chip amb">검토 대기</span>`;
-  const btn=req?(done?`<button class="btn g s" data-x="undo" data-id="${x.id}">처리 취소</button>`:`<input data-dn="${x.id}" placeholder="처리 메모(선택)" style="padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-width:160px"><button class="btn ok s" data-x="done" data-id="${x.id}">✓ 처리 완료</button>`)
-    :(x.reviewed?`<button class="btn g s" data-x="unrev" data-id="${x.id}">검토 취소</button>`:(mine?'':`<button class="btn ok s" data-x="rev" data-id="${x.id}">✓ 검토</button>`));
-  return `<div class="card it ${req?'req':'rep'} ${done?'done':''} ${isNew(x)?'unread':''}">
-    <div class="ih">${k}${ui.client?'':`<span class="chip">${esc(x.client||COMMON)}</span>`}<span class="who">${esc(x.byName||'')}</span>${x.src?`<span class="chip">${esc(x.src)}</span>`:''}${isNew(x)?'<span class="b new">NEW</span>':''}<span class="tm">${fmt(x.at)}</span></div>
-    <div class="tx">${esc(x.text)}</div>
-    ${(x.comments||[]).map(c=>`<div class="cm"><b>${esc(c.name)}</b>${esc(c.text)} <span class="note">${fmt(c.at)}</span></div>`).join('')}
-    <div class="acts">${st}<span style="margin-left:auto;display:flex;gap:6px;align-items:center">${btn}</span></div>
-    <div class="cin"><input data-cin="${x.id}" placeholder="댓글 (Enter)"><button class="btn g s" data-x="cm" data-id="${x.id}">댓글</button>${mine?`<button class="del" data-x="del" data-id="${x.id}">삭제</button>`:''}</div>
+function grow(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,160)+'px';}
+function bubble(x,prev){
+  const mine=x.by===user.uid,req=isReq(x),done=req&&x.status==='done';
+  const day=new Date(x.at).toDateString(),pday=prev&&new Date(prev.at).toDateString();
+  const sep=day!==pday?`<div class="day">${new Date(x.at).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'})}</div>`:'';
+  const cont=prev&&prev.by===x.by&&day===pday&&x.at-prev.at<5*60e3&&ck(prev)===ck(x);
+  const tag=!ui.client?`<span class="ct" data-c="${esc(ck(x))}">${esc(ck(x))}</span>`:'';
+  const st=req?(done?`<div class="ok">✓ 처리 완료 · ${esc(nice(x.doneName)||'')} ${fmt(x.doneAt)}${x.doneNote?' — '+esc(x.doneNote):''} <button class="lk" data-x="undo" data-id="${x.id}">취소</button></div>`
+      :(mine?`<div class="pend">처리 대기</div>`:`<div class="pend">처리 대기 <button class="do" data-x="done" data-id="${x.id}">✓ 처리 완료</button></div>`)):'';
+  const read=mine&&!req&&!x.reviewed?'<span class="unr">1</span>':'';
+  return `${sep}<div class="msg ${mine?'me':'you'} ${cont?'cont':''}">
+    ${!mine&&!cont?`<div class="nm">${esc(whoName(x))}</div>`:''}
+    <div class="line">${mine?`<span class="meta">${read}${fmt(x.at)}</span>`:''}<div class="bb ${req?'req':''} ${done?'done':''}">${tag}${req?'<span class="rqt">📌 요청</span>':''}<div class="tx">${esc(x.text)}</div>${(x.comments||[]).map(c=>`<div class="cm"><b>${esc(nice(c.name)||'')}</b> ${esc(c.text)}</div>`).join('')}${st}</div>${mine?'':`<span class="meta">${fmt(x.at)}</span>`}${mine?`<button class="lk del" data-x="del" data-id="${x.id}" title="지우기">×</button>`:''}</div>
   </div>`;
 }
 const iref=id=>FS.doc(db,'collab',ROOM,'items',id);
 async function post(){
-  const t=$('#ctext').value.trim();if(!t)return;
-  if(!$('#ccl').value&&detectAll(t).length>1){alert('글에 해당하는 거래처가 여러 곳이에요. 위에서 하나 골라 주세요.');return;}
-  const c=$('#ccl').value||detect(t)||ui.client||COMMON;ui.pick='';
-  const kind=ui.kind||(myRole()==='cpa'?'req':'rep');
-  $('#ctext').value='';
-  await FS.addDoc(FS.collection(db,'collab',ROOM,'items'),{kind,client:c===COMMON?'':c,text:t,by:user.uid,byName:myName(),at:Date.now(),upd:Date.now(),status:kind==='req'?'open':'',reviewed:false,comments:[]});
-  if(c!==COMMON&&!(room.clients||[]).includes(c))FS.updateDoc(FS.doc(db,'collab',ROOM),{clients:FS.arrayUnion(c)}).catch(()=>{});
+  const ta=$('#ctext'),t=ta.value.trim();if(!t)return;
+  const g=target(t);if(g.many){autoHint();return;}
+  const kind=(ui.req===null?myRole()==='cpa':ui.req)?'req':'rep';
+  ta.value='';ui.pick='';
+  if(g.auto&&ui.client){ui.client=g.c;localStorage.setItem('collab.client',ui.client);}
+  await FS.addDoc(FS.collection(db,'collab',ROOM,'items'),{kind,client:g.c===COMMON?'':g.c,text:t,by:user.uid,byName:nice(myName()),at:Date.now(),upd:Date.now(),status:kind==='req'?'open':'',reviewed:false,comments:[]});
+  if(g.c!==COMMON&&!(room.clients||[]).includes(g.c))FS.updateDoc(FS.doc(db,'collab',ROOM),{clients:FS.arrayUnion(g.c)}).catch(()=>{});
 }
 async function act(a,id){
   const now=Date.now();
-  if(a==='done'){const n=(document.querySelector(`[data-dn="${id}"]`)||{}).value||'';await FS.updateDoc(iref(id),{status:'done',doneAt:now,doneBy:user.uid,doneName:myName(),doneNote:n.trim(),upd:now});}
-  else if(a==='undo')await FS.updateDoc(iref(id),{status:'open',doneAt:null,doneNote:'',upd:now});
-  else if(a==='rev')await FS.updateDoc(iref(id),{reviewed:true,revAt:now,revBy:user.uid,revName:myName(),upd:now});
-  else if(a==='unrev')await FS.updateDoc(iref(id),{reviewed:false,revAt:null,upd:now});
-  else if(a==='cm'){const i=document.querySelector(`[data-cin="${id}"]`);const t=i&&i.value.trim();if(!t)return;i.value='';await FS.updateDoc(iref(id),{comments:FS.arrayUnion({by:user.uid,name:myName(),text:t,at:now}),upd:now});}
+  if(a==='done'){const n=prompt('처리 메모 (없으면 그냥 확인)','');if(n===null)return;await FS.updateDoc(iref(id),{status:'done',doneAt:now,doneBy:user.uid,doneName:nice(myName()),doneNote:n.trim(),upd:now});}
+  else if(a==='undo'){if(confirm('처리 완료를 취소할까요?'))await FS.updateDoc(iref(id),{status:'open',doneAt:null,doneNote:'',upd:now});}
   else if(a==='del'){if(confirm('이 글을 지울까요?'))await FS.deleteDoc(iref(id));}
 }
 document.addEventListener('click',async e=>{
-  const t=e.target.closest('button');if(!t)return;
+  const t=e.target.closest('button,[data-c]');if(!t)return;
   try{
     if(t.id==='login'||t.id==='mk'||t.id==='jb'||t.id==='rs'||t.dataset.r)return;
-    if(t.dataset.c!==undefined){ui.client=t.dataset.c;localStorage.setItem('collab.client',ui.client);ui.side=false;draw();window.scrollTo(0,0);return;}
-    if(t.dataset.pick){ui.pick=t.dataset.pick;$('#ccl').value=ui.pick;autoHint();return;}
+    if(t.dataset.pick!==undefined){ui.pick=t.dataset.pick;autoHint();$('#ctext').focus();return;}
+    if(t.dataset.c!==undefined){ui.client=t.dataset.c;localStorage.setItem('collab.client',ui.client);ui.open=true;ui.f='all';ui.pick='';draw();return;}
     if(t.dataset.f){ui.f=t.dataset.f;draw();return;}
-    if(t.dataset.k){ui.kind=t.dataset.k;draw();return;}
     if(t.dataset.x){await act(t.dataset.x,t.dataset.id);return;}
     const a=t.dataset.a;
     if(a==='post')await post();
-    else if(a==='side'){ui.side=!ui.side;draw();}
-    else if(a==='seen'){seen=Date.now();localStorage.setItem(seenKey(),seen);draw();}
+    else if(a==='req'){ui.req=!(ui.req===null?myRole()==='cpa':ui.req);draw();$('#ctext').focus();}
+    else if(a==='back'){ui.open=false;draw();}
+    else if(a==='menu'){ui.menu=!ui.menu;draw();}
     else if(a==='logout')AU.signOut(auth);
-    else if(a==='invite'){const link=location.origin+location.pathname+'#r='+ROOM;try{await navigator.clipboard.writeText(link);alert('초대 링크를 복사했어요. 카톡으로 상대에게 보내 주세요.\n\n'+link);}catch(er){prompt('이 링크를 복사해 보내 주세요',link);}}
+    else if(a==='noti'){if(!window.Notification)alert('이 브라우저는 알림을 지원하지 않아요');else{const p=await Notification.requestPermission();alert(p==='granted'?'알림을 켰어요. 이 창이 열려 있으면 새 글이 올 때 알려 드려요.':'브라우저에서 알림이 막혀 있어요. 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요.');}ui.menu=false;draw();}
+    else if(a==='rename'){const n=prompt('소통방에서 보일 내 이름',nice(myName())||'');if(n&&n.trim()){await FS.updateDoc(FS.doc(db,'collab',ROOM),{['members.'+user.uid+'.name']:n.trim()});}ui.menu=false;}
+    else if(a==='invite'){const link=location.origin+location.pathname+'#r='+ROOM;try{await navigator.clipboard.writeText(link);alert('초대 링크를 복사했어요. 회계사님께 보내 주세요.\n\n'+link);}catch(er){prompt('이 링크를 복사해 보내 주세요',link);}ui.menu=false;draw();}
   }catch(er){alert('저장하지 못했어요 ('+(er.code||er.message)+')');}
 });
-document.addEventListener('input',e=>{if(e.target.id==='ctext'){autoHint();return;}if(e.target.id==='cq'){ui.q=e.target.value;const p=e.target.selectionStart;draw();const i=$('#cq');i.focus();i.setSelectionRange(p,p);}});
-document.addEventListener('change',e=>{if(e.target.id==='ccl'){ui.pick=e.target.value;autoHint();}});
+document.addEventListener('input',e=>{
+  if(e.target.id==='ctext'){grow(e.target);autoHint();return;}
+  if(e.target.id==='cq'){ui.q=e.target.value;const p=e.target.selectionStart;draw();const i=$('#cq');i.focus();i.setSelectionRange(p,p);}
+});
 document.addEventListener('keydown',e=>{
-  if(e.target.id==='ctext'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();post();}
-  if(e.target.dataset&&e.target.dataset.cin&&e.key==='Enter'&&!e.isComposing){e.preventDefault();act('cm',e.target.dataset.cin);}
+  if(e.target.id==='ctext'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();post();}
 });
-/* 창을 떠나면(다른 탭) 그때까지 본 글은 읽음 처리 */
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&items.length&&ui.f!=='new'){seen=Math.max(seen,...items.map(x=>x.upd||x.at));localStorage.setItem(seenKey(),seen);}});
-/* 업무웹앱에서 보내는 거래처 목록·기록 공유 */
-window.addEventListener('message',async e=>{
-  if(e.origin!==location.origin||!e.data||!room||!user)return;
-  const d=e.data;
-  if(d.type==='collab.clients'&&Array.isArray(d.names)){const cur=new Set(room.clients||[]);const add=d.names.filter(n=>n&&!cur.has(n));if(add.length)FS.updateDoc(FS.doc(db,'collab',ROOM),{clients:FS.arrayUnion(...add)}).catch(()=>{});}
-});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)markRead();});
+window.addEventListener('focus',()=>{markRead();draw();});
 </script>
 </body>
 </html>
