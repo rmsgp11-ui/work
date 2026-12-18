@@ -685,7 +685,7 @@ async function boot(){
         const take=cu>lu||(cu<lu&&cu>ls);
         if(take){if(lu>ls)bakLocal(cu<lu?'충돌 — 클라우드 자료로 바꾸기 전':'바꾸기 전',JSON.stringify(S));try{S=migrate(JSON.parse(d.data));S.syncAt=cu;localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} if(first)ui._rr=null; if(!ui.drawer)render();}
         else if(cu<lu) push();
-        setSync('☁️ 저장됨');payDbAuto();arDispatch();
+        setSync('☁️ 저장됨');payDbAuto();arDispatch();collabWatch();
       },e=>setSync(e&&e.code==='permission-denied'?'권한 없음 — 규칙 확인':'연결 끊김',true));
     });
   }catch(e){synced=true;gate('연결이 안 됐어요. 인터넷을 확인하고 새로고침해 주세요.','<button class="btn" onclick="location.reload()">새로고침</button>');}
@@ -723,11 +723,11 @@ function parse(text){
 }
 
 /* ---------- 화면 ---------- */
-const TABS=[{id:'home',n:'홈',ic:'🏠'},{id:'tasks',n:'할 일',ic:'✅'},{id:'rep',n:'신고 현황',sn:'신고',ic:'📋'},{id:'prog',n:'기장 진도',sn:'진도',ic:'📊'},{id:'cal',n:'세무달력',sn:'달력',ic:'📅'},{id:'clients',n:'거래처',ic:'🏢'},{id:'logs',n:'기록',ic:'📞'},{id:'jobs',n:'위하고 작업',sn:'위하고',ic:'🤖'},{id:'auto',n:'자동화',ic:'⚙️'},{id:'pay',n:'수금',ic:'💰'}];
+const TABS=[{id:'home',n:'홈',ic:'🏠'},{id:'tasks',n:'할 일',ic:'✅'},{id:'rep',n:'신고 현황',sn:'신고',ic:'📋'},{id:'prog',n:'기장 진도',sn:'진도',ic:'📊'},{id:'cal',n:'세무달력',sn:'달력',ic:'📅'},{id:'clients',n:'거래처',ic:'🏢'},{id:'logs',n:'기록',ic:'📞'},{id:'collab',n:'회계사 소통',sn:'소통',ic:'💬'},{id:'jobs',n:'위하고 작업',sn:'위하고',ic:'🤖'},{id:'auto',n:'자동화',ic:'⚙️'},{id:'pay',n:'수금',ic:'💰'}];
 const openT=t=>t.status!=='done';
 function badges(){
   const t=todayStr();
-  return {tasks:S.tasks.filter(x=>openT(x)&&x.due&&x.due<=t).length,pay:S.clients.filter(c=>unpaidList(c.id).length).length,jobs:S.jobs.filter(j=>j.status==='check'||j.status==='fail'||(j.status==='done'&&j.review&&!j.reviewed)).length,auto:(S.autos||[]).reduce((a,r)=>a+(r.review||[]).filter(x=>!x.done).length,0)};
+  return {collab:collabN.req,tasks:S.tasks.filter(x=>openT(x)&&x.due&&x.due<=t).length,pay:S.clients.filter(c=>unpaidList(c.id).length).length,jobs:S.jobs.filter(j=>j.status==='check'||j.status==='fail'||(j.status==='done'&&j.review&&!j.reviewed)).length,auto:(S.autos||[]).reduce((a,r)=>a+(r.review||[]).filter(x=>!x.done).length,0)};
 }
 /* 매월 반복 할 일: 이번 달·다음 달 것을 미리 만들어 둠 */
 function runRoutines(){if(!S.routines||!S.routines.length)return false;const t=todayStr();let ch=false;
@@ -746,7 +746,7 @@ function render(){
   $('#mtitle').textContent=TABS.find(x=>x.id===ui.tab).n;
   const _sk=[ui.tab,ui.rk,ui.rwm,ui.rvp,ui.rv,ui.ry,ui.rmode].join('|'),_same=ui._sk===_sk;ui._sk=_sk;
   const _SS='#main,.rscroll,.cleft,.rsl,.rmain,.fixframe',_se=document.scrollingElement,_ws=[_se.scrollTop,_se.scrollLeft],_ks=_same?[...document.querySelectorAll(_SS)].map(e=>[e.scrollTop,e.scrollLeft]):null;
-  $('#main').innerHTML=({home:vHome,tasks:vTasks,cal:vCal,clients:vClients,pay:vPay,logs:vLogs,jobs:vJobs,prog:vProg,rep:vRep,auto:vAuto})[ui.tab]();
+  if(!(ui.tab==='collab'&&$('#collabF')))$('#main').innerHTML=({collab:vCollab,home:vHome,tasks:vTasks,cal:vCal,clients:vClients,pay:vPay,logs:vLogs,jobs:vJobs,prog:vProg,rep:vRep,auto:vAuto})[ui.tab]();
   if(_same){[...document.querySelectorAll(_SS)].forEach((e,i)=>{const v=_ks[i];if(v){e.scrollTop=v[0];e.scrollLeft=v[1];}});_se.scrollTop=_ws[0];_se.scrollLeft=_ws[1];}
   if(ui.tab!=='clients'||(ui.vcur&&ui.selClient&&ui.vcur.id!==ui.selClient))cardClose();else setTimeout(cardPos,0);
   if(ui.syncT) setSync(ui.syncT,ui.syncE);
@@ -1243,6 +1243,23 @@ function vPay(){
       <div class="card list">${UL.map(urow).join('')||'<div class="empty">밀린 미수가 없어요</div>'}</div></div>
     </div></div></div>`})()}`;
 }
+/* ---------- 회계사 소통방(talk.html, Firestore collab/{방}) ---------- */
+let collabN={req:0},collabUn=null,collabClientsAt=0;
+const collabRoom=()=>localStorage.getItem('collab.room')||'';
+function vCollab(){return `<iframe id="collabF" src="talk.html" style="width:100%;height:calc(100vh - 40px);border:0;border-radius:12px;background:var(--panel)"></iframe>`;}
+function collabWatch(){
+  const R=collabRoom();if(!F||!user||!R)return;
+  if(Date.now()-collabClientsAt>6e5){collabClientsAt=Date.now();const names=S.clients.filter(c=>c.status!=='폐업').map(c=>c.name);F.FS.updateDoc(F.FS.doc(F.db,'collab',R),{clients:F.FS.arrayUnion(...names)}).catch(()=>{});}
+  if(collabUn)return;
+  collabUn=F.FS.onSnapshot(F.FS.query(F.FS.collection(F.db,'collab',R,'items'),F.FS.where('status','==','open')),s=>{const n=s.docs.filter(d=>d.data().by!==user.uid).length;if(n!==collabN.req){collabN.req=n;render();}},()=>{});
+}
+async function collabShare(id){
+  const l=S.logs.find(x=>x.id===id);if(!l)return;const R=collabRoom();
+  if(!R){toast('먼저 💬 회계사 소통 탭에서 방을 만들어 주세요');return;}
+  const c=cl(l.client),t=[l.title,l.summary,...(l.points||[]).map(p=>'· '+p),...((l.theirs||[]).length?['[상대가 할 일] '+l.theirs.join(', ')]:[])].filter(Boolean).join('\n');
+  try{await F.FS.setDoc(F.FS.doc(F.db,'collab',R,'items','log_'+l.id),{kind:'rep',client:c?c.name:'',text:t,src:l.src||'기록',by:user.uid,byName:user.displayName||'',at:l.at||Date.now(),upd:Date.now(),status:'',reviewed:false,comments:[]},{merge:true});
+    l.shared=Date.now();save();render();toast('회계사 소통방에 올렸어요');}catch(e){toast('공유 실패 ('+(e&&e.code||'오류')+')');}
+}
 function logCard(l){
   const c=cl(l.client),tasks=(l.taskIds||[]).map(id=>S.tasks.find(t=>t.id===id)).filter(Boolean);
   return `<div class="card lg" data-log="${l.id}"><div class="lh"><span class="chip ${l.src==='통화'?'grn':l.src==='카톡'?'amb':''}">${esc(l.src||'메모')}</span><b>${esc(l.title||'기록')}</b>${c?`<span class="chip acc">${esc(c.name)}</span>`:''}<span class="tm">${new Date(l.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></div>
@@ -1251,7 +1268,7 @@ function logCard(l){
       ${l.theirs&&l.theirs.length?`<div class="lab">상대가 할 일</div><ul>${l.theirs.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}
       ${tasks.length?`<div class="lab">만든 할 일</div><ul>${tasks.map(t=>`<li>${esc(t.title)}${t.status==='done'?' ✓':''}</li>`).join('')}</ul>`:''}
       ${l.text?`<div class="lab">원문</div><pre>${esc(l.text)}</pre>`:''}
-      <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><select class="sel" data-logclient="${l.id}"><option value="">거래처 없음</option>${S.clients.map(x=>`<option value="${x.id}" ${x.id===l.client?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="del" data-logdel="${l.id}" style="margin-left:auto">삭제</button></div></div></div>`;
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><select class="sel" data-logclient="${l.id}"><option value="">거래처 없음</option>${S.clients.map(x=>`<option value="${x.id}" ${x.id===l.client?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn g s" data-logshare="${l.id}" style="margin-left:auto">${l.shared?'💬 공유됨 ✓':'💬 회계사 공유'}</button><button class="del" data-logdel="${l.id}">삭제</button></div></div></div>`;
 }
 function vLogs(){
   let logs=S.logs.slice().sort((a,b)=>b.at-a.at);const lc=ui.lc||'';
@@ -2476,6 +2493,7 @@ document.addEventListener('click',e=>{
   if((el=q('[data-tf]'))){ui.tf=el.dataset.tf;render();return;}
   if((el=q('[data-cf]'))){ui.cf=el.dataset.cf;render();return;}
   if((el=q('[data-subdel]'))){const x=S.tasks.find(t=>t.id===ui.openTask);x.subs=x.subs.filter(s=>s.id!==el.dataset.subdel);save();openTask(x.id);return;}
+  if((el=q('[data-logshare]'))){collabShare(el.dataset.logshare);return;}
   if((el=q('[data-logdel]'))){if(confirm('이 기록을 삭제할까요? (할 일은 남아요)')){S.logs=S.logs.filter(l=>l.id!==el.dataset.logdel);save();render();}return;}
   if((el=q('[data-jobact]'))){jobAct(el.dataset.jobact);return;}
   if((el=q('[data-jzoom]'))){const im=el.querySelector('img');if(im&&im.src){const w=window.open();if(w)w.document.write(`<title>첨부 사진</title><body style="margin:0;background:#111"><img src="${im.src}" style="max-width:100%;display:block;margin:auto">`);}return;}
