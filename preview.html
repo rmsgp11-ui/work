@@ -727,7 +727,7 @@ const TABS=[{id:'home',n:'홈',ic:'🏠'},{id:'tasks',n:'할 일',ic:'✅'},{id:
 const openT=t=>t.status!=='done';
 function badges(){
   const t=todayStr();
-  return {collab:collabN.req,tasks:S.tasks.filter(x=>openT(x)&&x.due&&x.due<=t).length,pay:S.clients.filter(c=>unpaidList(c.id).length).length,jobs:S.jobs.filter(j=>j.status==='check'||j.status==='fail'||(j.status==='done'&&j.review&&!j.reviewed)).length,auto:(S.autos||[]).reduce((a,r)=>a+(r.review||[]).filter(x=>!x.done).length,0)};
+  return {collab:(collabN.req||0)+(collabN.nw||0),tasks:S.tasks.filter(x=>openT(x)&&x.due&&x.due<=t).length,pay:S.clients.filter(c=>unpaidList(c.id).length).length,jobs:S.jobs.filter(j=>j.status==='check'||j.status==='fail'||(j.status==='done'&&j.review&&!j.reviewed)).length,auto:(S.autos||[]).reduce((a,r)=>a+(r.review||[]).filter(x=>!x.done).length,0)};
 }
 /* 매월 반복 할 일: 이번 달·다음 달 것을 미리 만들어 둠 */
 function runRoutines(){if(!S.routines||!S.routines.length)return false;const t=todayStr();let ch=false;
@@ -1244,14 +1244,24 @@ function vPay(){
     </div></div></div>`})()}`;
 }
 /* ---------- 회계사 소통방(talk.html, Firestore collab/{방}) ---------- */
-let collabN={req:0},collabUn=null,collabClientsAt=0;
+let collabDocs=[];
+function collabNw(){const R=collabRoom();let S={};try{S=JSON.parse(localStorage.getItem('collab.seen2.'+R)||'{}')}catch(e){}
+  const nw=collabDocs.filter(x=>x.by!==(user&&user.uid)&&x.at>Math.max(S['*']||0,S[x.client||'(공통)']||0)).length;if(nw!==collabN.nw){collabN.nw=nw;render();}}
+window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('collab.seen2.'))collabNw();});
+let collabN={req:0,nw:0},collabUn=null,collabClientsAt=0;
 const collabRoom=()=>localStorage.getItem('collab.room')||'';
 function vCollab(){return `<iframe id="collabF" src="talk.html" style="width:100%;height:calc(100vh - 40px);border:0;border-radius:12px;background:var(--panel)"></iframe>`;}
 function collabWatch(){
   const R=collabRoom();if(!F||!user||!R)return;
   if(Date.now()-collabClientsAt>6e5){collabClientsAt=Date.now();const act=S.clients.filter(c=>c.status!=='폐업'),names=act.map(c=>c.name),cinfo=act.map(c=>({n:c.name,ceo:c.ceo||'',ct:c.contact||''}));F.FS.updateDoc(F.FS.doc(F.db,'collab',R),{clients:F.FS.arrayUnion(...names),cinfo}).catch(()=>{});}
   if(collabUn)return;
-  collabUn=F.FS.onSnapshot(F.FS.query(F.FS.collection(F.db,'collab',R,'items'),F.FS.where('status','==','open')),s=>{const n=s.docs.filter(d=>d.data().by!==user.uid).length;if(n!==collabN.req){collabN.req=n;render();}},()=>{});
+  let first=true;const un1=F.FS.onSnapshot(F.FS.query(F.FS.collection(F.db,'collab',R,'items'),F.FS.where('status','==','open')),s=>{const n=s.docs.filter(d=>d.data().by!==user.uid).length;if(n!==collabN.req){collabN.req=n;render();}},()=>{});
+  const un2=F.FS.onSnapshot(F.FS.query(F.FS.collection(F.db,'collab',R,'items'),F.FS.orderBy('at','desc'),F.FS.limit(100)),s=>{
+    collabDocs=s.docs.map(d=>d.data());
+    if(!first&&ui.tab!=='collab')s.docChanges().forEach(c=>{const x=c.doc.data();if(c.type!=='added'||x.by===user.uid)return;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.35);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.35);}catch(e){}
+      if(window.Notification&&Notification.permission==='granted'){try{const n=new Notification('💬 '+(x.byName||'회계사')+' · '+(x.client||'(공통)'),{body:(x.kind==='req'?'📌 ':'')+String(x.text).slice(0,120),tag:'collab',icon:'icon-192.png'});n.onclick=()=>{window.focus();ui.tab='collab';render();n.close();};}catch(e){}}});
+    first=false;collabNw();},()=>{});
+  collabUn=()=>{un1();un2();};
 }
 async function collabShare(id){
   const l=S.logs.find(x=>x.id===id);if(!l)return;const R=collabRoom();
