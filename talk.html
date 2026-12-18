@@ -91,7 +91,7 @@ const hm=location.hash.match(/r=([a-z0-9]{10,})/);
 if(hm){localStorage.setItem('collab.room',hm[1]);history.replaceState(null,'',location.pathname);}
 let ROOM=localStorage.getItem('collab.room')||'';
 let user=null,room=null,items=[],unsubs=[];
-const ui={client:localStorage.getItem('collab.client')||'',f:'all',q:'',kind:null,side:false};
+const ui={pick:'',client:localStorage.getItem('collab.client')||'',f:'all',q:'',kind:null,side:false};
 const seenKey=()=>'collab.seen.'+ROOM;
 let seen=+localStorage.getItem(seenKey())||0;
 const SELF_EMBED=window.top!==window.self;
@@ -135,6 +135,25 @@ async function start(){
 }
 function resetRoom(){localStorage.removeItem('collab.room');ROOM='';start();}
 
+/* 글에서 거래처 찾기: 업체명(㈜·주식회사 빼고, 띄어쓰기 무시)·대표·담당자 이름 */
+const N=t=>String(t||'').replace(/\(주\)|㈜|주식회사|\(유\)|유한회사/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+let keysAt=null,KEYS=[];
+function keys(){
+  if(keysAt===room)return KEYS;keysAt=room;KEYS=[];
+  const info=new Map();(room.clients||[]).forEach(n=>info.set(n,{n}));(room.cinfo||[]).forEach(c=>c&&c.n&&info.set(c.n,c));
+  for(const c of info.values()){
+    const ks=new Set([N(c.n)]);
+    String(c.n).replace(/\(주\)|㈜|주식회사|\(유\)|유한회사/g,' ').split(/[\s(),.\/]+/).map(N).filter(k=>k.length>=3).forEach(k=>ks.add(k));
+    const base=N(c.n).replace(/(한우전문점|전문점|반점|컴퍼니|코리아|인터내셔널|인터네셔널|글로벌리스|글로벌|쇼핑몰|홀딩스|에너지|학원|인테리어|설계사|스튜디오|인쇄포장|패키지|파트너스|그룹|오피스|사이언스|연구센터|발전|corp)+$/,'');if(base.length>=2&&base!==N(c.n))ks.add(base);
+    [c.ceo,c.ct].forEach(x=>String(x||'').split(/[,\/·]/).map(N).filter(k=>k.length>=2).forEach(k=>ks.add(k)));
+    ks.forEach(k=>{if(k.length>=2)KEYS.push([k,c.n]);});
+  }
+  KEYS.sort((a,b)=>b[0].length-a[0].length);return KEYS;
+}
+function detect(text){const t=N(text);if(!t)return '';const hit=keys().find(([k])=>t.includes(k));return hit?hit[1]:'';}
+function autoHint(){const el=$('#auto');if(!el)return;const sel=$('#ccl').value,d=detect($('#ctext').value);
+  const c=sel||d||ui.client;el.innerHTML=c?`→ <b>${esc(c)}</b>${sel?'':d?' (글에서 찾음)':' (보고 있는 거래처)'}`:'→ <b>(공통)</b> 업체명이나 대표님 이름을 쓰면 자동으로 들어가요';}
+
 /* 상태 계산 */
 const isReq=x=>x.kind==='req';
 const pendReq=x=>isReq(x)&&x.status!=='done';
@@ -173,8 +192,8 @@ function draw(){
     <div class="main">
       <div class="card compose">
         <div class="row"><div class="seg"><button data-k="rep" class="${kind==='rep'?'on':''}">📝 처리 내용 공유</button><button data-k="req" class="${kind==='req'?'on':''}">📌 업무 전달(요청)</button></div>
-          <select class="sel" id="ccl"><option value="">거래처 선택</option>${clientsAll().map(n=>`<option ${n===(ui.client||'')?'selected':''}>${esc(n)}</option>`).join('')}</select></div>
-        <textarea id="ctext" placeholder="${kind==='req'?'예) 오늘 ○○대표님 통화 — 12월 급여에 신규 직원 1명 추가해 달라고 함. 입사일 12/15, 월 250만':'예) ○○ 대표 통화 — 11월 매출자료 요청함, 금요일까지 보내 주기로 함'}">${esc(draft)}</textarea>
+          <select class="sel" id="ccl"><option value="">거래처: 자동</option>${clientsAll().map(n=>`<option ${n===ui.pick?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="note" id="auto"></span></div>
+        <textarea id="ctext" placeholder="${kind==='req'?'예) 호야반점 대표님 통화 — 12월 급여에 신규 직원 1명 추가 요청. 입사일 12/15, 월 250만 (업체명·대표님 이름을 쓰면 거래처가 자동으로 잡혀요)':'예) 김○○ 대표님 통화 — 11월 매출자료 요청, 금요일까지 보내 주기로 함 (업체명·대표님 이름을 쓰면 거래처가 자동으로 잡혀요)'}">${esc(draft)}</textarea>
         <div class="row" style="margin:8px 0 0"><span class="note">${kind==='req'?'상대가 처리하면 ✓ 처리 완료로 바뀌어요.':'상대가 읽고 ✓ 검토를 눌러요.'} (Ctrl+Enter로 올리기)</span><button class="btn" data-a="post" style="margin-left:auto">올리기</button></div>
       </div>
       <div class="filters">${[['all','전체'],['new',`새 글 ${tot.nw||''}`],['req','처리 대기 전달사항'],['rev','검토 대기 처리내용'],['done','완료']].map(([k,n])=>`<button data-f="${k}" class="${ui.f===k?'on':''}">${n}</button>`).join('')}
@@ -183,6 +202,7 @@ function draw(){
     </div>
   </div>`;
   if(draft)$('#ctext').value=draft;
+  autoHint();
   Object.entries(cdraft).forEach(([k,v])=>{const i=document.querySelector(`[data-cin="${k}"]`);if(i)i.value=v;});
   if(af){const el=document.getElementById(af)||document.querySelector(`[data-cin="${af}"]`);if(el){el.focus();if(el.setSelectionRange&&el.value)el.setSelectionRange(el.value.length,el.value.length);}}
 }
@@ -205,7 +225,7 @@ function card(x){
 const iref=id=>FS.doc(db,'collab',ROOM,'items',id);
 async function post(){
   const t=$('#ctext').value.trim();if(!t)return;
-  const c=$('#ccl').value||ui.client;if(!c){alert('거래처를 골라 주세요');return;}
+  const c=$('#ccl').value||detect(t)||ui.client||COMMON;ui.pick='';
   const kind=ui.kind||(myRole()==='cpa'?'req':'rep');
   $('#ctext').value='';
   await FS.addDoc(FS.collection(db,'collab',ROOM,'items'),{kind,client:c===COMMON?'':c,text:t,by:user.uid,byName:myName(),at:Date.now(),upd:Date.now(),status:kind==='req'?'open':'',reviewed:false,comments:[]});
@@ -236,7 +256,8 @@ document.addEventListener('click',async e=>{
     else if(a==='invite'){const link=location.origin+location.pathname+'#r='+ROOM;try{await navigator.clipboard.writeText(link);alert('초대 링크를 복사했어요. 카톡으로 상대에게 보내 주세요.\n\n'+link);}catch(er){prompt('이 링크를 복사해 보내 주세요',link);}}
   }catch(er){alert('저장하지 못했어요 ('+(er.code||er.message)+')');}
 });
-document.addEventListener('input',e=>{if(e.target.id==='cq'){ui.q=e.target.value;const p=e.target.selectionStart;draw();const i=$('#cq');i.focus();i.setSelectionRange(p,p);}});
+document.addEventListener('input',e=>{if(e.target.id==='ctext'){autoHint();return;}if(e.target.id==='cq'){ui.q=e.target.value;const p=e.target.selectionStart;draw();const i=$('#cq');i.focus();i.setSelectionRange(p,p);}});
+document.addEventListener('change',e=>{if(e.target.id==='ccl'){ui.pick=e.target.value;autoHint();}});
 document.addEventListener('keydown',e=>{
   if(e.target.id==='ctext'&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();post();}
   if(e.target.dataset&&e.target.dataset.cin&&e.key==='Enter'&&!e.isComposing){e.preventDefault();act('cm',e.target.dataset.cin);}
