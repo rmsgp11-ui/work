@@ -594,7 +594,7 @@ function rawEvents(Y,M){
   add('L','gan','간이지급명세서 (사업소득)',act.filter(c=>c.wh==='사업소득'));
   if((Y<2027&&M===7)||(Y<=2027&&M===1)) add('L','gan','간이지급명세서 (근로·반기)',act.filter(emp));
   else if(Y>2027||(Y===2027&&M>=2)) add('L','gan','간이지급명세서 (근로·매월)',act.filter(emp));
-  if(M===1) add(25,'vat','부가세 확정신고 (2기)',act.filter(c=>c.vat!=='면세'));
+  if(M===1) add(25,'vat','부가세 확정신고 (2기)',act.filter(c=>c.vat!=='면세'&&c.vat!=='신고없음'));
   if(M===7) add(25,'vat','부가세 확정신고 (1기)',act.filter(c=>c.vat==='일반'));
   if(M===4||M===10){const pre=c=>c.vatPre||(corp(c)?'신고':'고지');
     add(25,'vat',`부가세 예정신고 (${M===4?1:2}기)`,act.filter(c=>c.vat==='일반'&&pre(c)==='신고'));
@@ -1095,7 +1095,7 @@ function payInvFile(rows,h,fn,dry){const hd=rows[h].map(v=>String(v).trim()),ix=
   S.inv=inv;delete S.invOther;S.invAt=todayStr();ui.pv='inv';save();render();
   toast(`세금계산서 발행내역 반영 · ${Object.keys(add).length}곳 ${cnt}건 (${lo.slice(2,4)}/${lo.slice(4)}~${hi.slice(2,4)}/${hi.slice(4)})`);}
 /* ---------- 엑셀 양식 (거래처·수금·세금계산서) ---------- */
-const CT=[['상호','name'],['구분(법인/개인)','type'],['사업자번호','bizno'],['대표자','ceo'],['법인등록번호','corpno'],['담당자','contact'],['전화','phone'],['이메일','email'],['업태','biz1'],['종목','biz2'],['사업장주소','addr'],['과세유형(일반/간이/면세)','vat'],['원천세(매월/반기/사업소득/직원없음)','wh'],['결산월(법인)','fy'],['성실신고(O/X)','sincere'],['부가세예정(기본/신고/고지/없음)','vatPre'],['월기장료','fee'],['결제일','payDay'],['CMS(O/X)','cms'],['개업일','open'],['메모','memo'],['대표자주민번호','#rrn'],['홈택스아이디','#htId'],['홈택스비밀번호','#htPw'],['인증서','#certName'],['인증서비밀번호','#certPw']];
+const CT=[['상호','name'],['구분(법인/개인)','type'],['사업자번호','bizno'],['대표자','ceo'],['법인등록번호','corpno'],['담당자','contact'],['전화','phone'],['이메일','email'],['업태','biz1'],['종목','biz2'],['사업장주소','addr'],['과세유형(일반/간이/면세/신고없음)','vat'],['원천세(매월/반기/사업소득/직원없음)','wh'],['결산월(법인)','fy'],['성실신고(O/X)','sincere'],['부가세예정(기본/신고/고지/없음)','vatPre'],['월기장료','fee'],['결제일','payDay'],['CMS(O/X)','cms'],['개업일','open'],['메모','memo'],['대표자주민번호','#rrn'],['홈택스아이디','#htId'],['홈택스비밀번호','#htPw'],['인증서','#certName'],['인증서비밀번호','#certPw']];
 const WHI={'매월':'당월','당월':'당월','반기':'반기','사업소득':'사업소득','직원없음':'직원없음','직원 없음':'직원없음'},WHO={'당월':'매월','반기':'반기','사업소득':'사업소득','직원없음':'직원없음'};
 const fmtBiz=v=>{const d=String(v||'').replace(/\D/g,'');return d.length===10?d.slice(0,3)+'-'+d.slice(3,5)+'-'+d.slice(5):String(v||'').trim();};
 async function secReady(){return true;}
@@ -1676,7 +1676,7 @@ function vatList(Y,pk){const pd=VP.find(x=>x[0]===pk),key=`${Y}-${pk}`,D=S.rpt.v
   const pend=`${Y}-${({'1p':'03-31','1f':'06-30','2p':'09-30','2f':'12-31'})[pk]}`,due=nextBiz(`${ey}-${pad(pd[2])}-25`),past=due<todayStr();
   const fin=r=>r.고지==='고지'?!!r.전달:pk.endsWith('p')?!!r.전송:!!r.작성;
   const pst0=`${Y}-${({'1p':'01-01','1f':'01-01','2p':'07-01','2f':'07-01'})[pk]}`,pst=c=>c.vat==='간이'?`${Y}-01-01`:pst0;
-  const typOk=c=>c.vat!=='면세'&&(c.vat!=='간이'||pk==='2f');
+  const typOk=c=>c.vat!=='면세'&&c.vat!=='신고없음'&&(c.vat!=='간이'||pk==='2f');
   const gOn=e=>e.t==='vatp',isG=(c,r)=>r.고지==='고지'||(r.고지!=='신고'&&!D[c.id]&&evs.some(e=>gOn(e)&&e.ids.includes(c.id)));
   const all=S.clients.filter(typOk).filter(c=>(D[c.id]&&(fin(D[c.id])||liveIn(c,pst(c),pend)))||(!past&&evs.some(e=>e.ids.includes(c.id))&&liveIn(c,pst(c),pend))).map(c=>({c,r:D[c.id]||{}}))
     .sort((a,b)=>(fin(a.r)-fin(b.r))||sortKey(a.c).localeCompare(sortKey(b.c),'ko'));
@@ -2114,7 +2114,7 @@ function openClient(id){cardClose();
       <div><label>메모</label><textarea data-cf2="memo">${esc(c.memo||'')}</textarea></div></div></div>
     <div class="box"><h4>세무 설정 <span>기한 자동 계산에 쓰여요</span></h4><div style="display:flex;flex-direction:column;gap:10px">
       <div class="r2"><div><label>구분</label><select data-cf2="type"><option ${c.type==='법인'?'selected':''}>법인</option><option ${c.type!=='법인'?'selected':''}>개인</option></select></div>
-        <div><label>과세유형</label><select data-cf2="vat">${['일반','간이','면세'].map(v=>`<option ${c.vat===v?'selected':''}>${v}</option>`).join('')}</select></div></div>
+        <div><label>과세유형</label><select data-cf2="vat">${[['일반','일반'],['간이','간이'],['면세','면세'],['신고없음','신고 없음 (부가세·사업장현황 제외)']].map(([k,v])=>`<option value="${k}" ${c.vat===k?'selected':''}>${v}</option>`).join('')}</select></div></div>
       <div class="r2"><div><label>원천세</label><select data-cf2="wh">${[['당월','매월 (직원 있음)'],['반기','반기 납부'],['사업소득','사업소득(3.3%)만'],['직원없음','직원 없음'],['','모름']].map(([k,v])=>`<option value="${k}" ${(c.wh||'')===k?'selected':''}>${v}</option>`).join('')}</select></div>
         ${c.type==='법인'?`<div><label>결산월</label><select data-cf2="fy">${[...Array(12)].map((_,i)=>`<option value="${i+1}" ${(+c.fy||12)===i+1?'selected':''}>${i+1}월</option>`).join('')}</select></div>`:`<div><label>성실신고 대상</label><select data-cf2="sincere"><option value="0" ${!c.sincere?'selected':''}>아니요 (5월)</option><option value="1" ${c.sincere?'selected':''}>예 (6월)</option></select></div>`}</div>
       <div><label>부가세 예정 (4·10월)</label><select data-cf2="vatPre">${[['','기본 (법인 신고 / 개인 고지)'],['신고','예정신고'],['고지','예정고지 납부'],['없음','없음 (고지 기준 미만·신고의무 없음)']].map(([k,v])=>`<option value="${k}" ${(c.vatPre||'')===k?'selected':''}>${v}</option>`).join('')}</select></div>
