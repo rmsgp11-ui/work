@@ -1091,7 +1091,7 @@ function payInvFile(rows,h,fn,dry){const hd=rows[h].map(v=>String(v).trim()),ix=
   const inv=Object.assign({},S.inv||{});
   for(const k of Object.keys(inv)){inv[k]=inv[k].filter(x=>x[0]<lo||x[0]>hi);if(!inv[k].length)delete inv[k];}
   for(const [k,L] of Object.entries(add))inv[k]=(inv[k]||[]).concat(L).sort((a,b)=>a[0]<b[0]?-1:1);
-  for(const cid of Object.keys(S.pay||{})){const p=S.pay[cid];for(const k of Object.keys(p)){if(p[k]&&p[k].iv&&k>=lo.slice(0,4)&&k<=hi.slice(0,4))delete p[k].iv;}}
+  for(const cid of Object.keys(add)){const p=S.pay[cid]||{};/* 파일에 나온 업체만 체크를 파일 값으로 대체 */for(const k of Object.keys(p)){if(p[k]&&p[k].iv&&k>=lo.slice(0,4)&&k<=hi.slice(0,4))delete p[k].iv;}}
   S.inv=inv;delete S.invOther;S.invAt=todayStr();ui.pv='inv';save();render();
   toast(`세금계산서 발행내역 반영 · ${Object.keys(add).length}곳 ${cnt}건 (${lo.slice(2,4)}/${lo.slice(4)}~${hi.slice(2,4)}/${hi.slice(4)})`);}
 /* ---------- 엑셀 양식 (거래처·수금·세금계산서) ---------- */
