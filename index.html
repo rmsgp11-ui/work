@@ -975,7 +975,7 @@ function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);return ne
 const xnum=v=>{if(typeof v==='number')return v;const n=+String(v||'').replace(/[^\d.-]/g,'');return isNaN(n)?0:n;};
 const xn=s=>norm(s).replace(/[,.()\-·]/g,'').replace(/앤/g,'엔').replace(/내셔/g,'네셔').replace(/쥬/g,'주');
 const isCorp=s=>/\(주\)|㈜|주식회사/.test(String(s||''));
-function xfind(name,biz){const b=String(biz||'').replace(/\D/g,'');if(b.length===10){const c=S.clients.find(c=>String(c.biz||c.bizno||c.brn||'').replace(/\D/g,'')===b);if(c)return c.id;}
+function xfind(name,biz){const b=String(biz||'').replace(/\D/g,'');if(b.length===10){/* 다른 사업자번호로 나간 발행분을 이 업체 몫으로 침 (invBiz, 예: ㈜어반옐로우 ← 개인 어반옐로우) */const al=S.clients.find(c=>(c.invBiz||[]).includes(b));if(al)return al.id;const c=S.clients.find(c=>String(c.biz||c.bizno||c.brn||'').replace(/\D/g,'')===b);if(c)return c.id;}
   const n=xn(name);if(!n)return null;let h=S.clients.filter(c=>xn(c.name)===n);
   /* 상호 뒤 괄호·영문 표기(예: (주)핑크버그(Pink bug Corp.))는 빼고도 비교 */
   if(!h.length){const bare=x=>xn(String(x).replace(/\([^)]*[A-Za-z][^)]*\)/g,'').replace(/[A-Za-z]+/g,''));const nb=bare(name);if(nb)h=S.clients.filter(c=>bare(c.name)===nb);}if(h.length>1){const k=isCorp(name);const h2=h.filter(c=>isCorp(c.name)===k);if(k&&h2.length)h=h2;else{const h3=h.filter(c=>c.fee>0);if(h3.length)h=h3;}}
