@@ -1369,10 +1369,11 @@ function linkCheck(d,from){if(!d||d.kind!=='workapp-result'||!Array.isArray(d.it
     else if(from==='program'&&(t==='payroll'||t==='filing')&&/^\d{4}-(0[1-9]|1[0-2])$/.test(o.ym||''))items.push({t,cid,cn:s(o.client,40),ym:o.ym,ok:o.status==='done',wait:o.status==='wait',people:num(o.people),pay:num(o.pay),net:num(o.net),note:s(o.note,300),...ext(o)});
     else if(from==='program'&&t==='slip')items.push({t,cid,cn:s(o.client,40),year:s(o.year,4),work:s(o.work||'자동전표',40),sent:num(o.sent),fail:num(o.fail),note:s(o.note,300),...ext(o)});
     else if(from==='program'&&t==='recon')items.push({t,cid,cn:s(o.client,40),year:s(o.year,4),diffs:(Array.isArray(o.diffs)?o.diffs:[]).slice(0,60).map(x=>s(x,200)),note:s(o.note,300),...ext(o)});
+    else if(from==='program'&&t==='hometax_login')items.push({t,cid,cn:s(o.client,40),ok:o.status==='done',note:s(o.note,300),...ext(o)});
     else skip.push(s(t,20)||'?');});
   return {id:s(d.id,80),source:s(d.source||(from==='program'?'자동화 프로그램':'GPT'),40),at:Date.parse(d.at)||Date.now(),items,skip};}
 /* ---------- 업무 기록 S.work: 지시(닷·나) → 프로그램 → 검토(GPT·Claude) → 내 확인 ---------- */
-const WK={filing:'급여신고 작성',payroll:'급여 입력',slip:'미처리전표 분개',recon:'계정대사',other:'기타 업무'};
+const WK={filing:'급여신고 작성',payroll:'급여 입력',slip:'미처리전표 분개',recon:'계정대사',hometax_login:'홈택스 로그인',other:'기타 업무'};
 const WS={ask:['승인 대기','amb'],todo:['지시됨','blu'],doing:['진행 중','blu'],review:['검토 중','amb'],check:['내 확인 필요','red'],done:['완료','grn'],stop:['멈춤','red'],drop:['취소','']};
 const WKS=()=>(S.work=S.work||[]);
 const wkPer=p=>p&&p.length===7?p.replace('-','.'):p||'';
@@ -1388,9 +1389,10 @@ function linkApply(r,from){const ids=[],logs=[],wk=[];
   r.items.forEach(i=>{
     if(i.t==='task'){if(S.tasks.some(x=>openT(x)&&x.title===i.title&&(x.client||null)===(i.cid||null)))return;const id=uid();ids.push(id);S.tasks.push({id,title:i.title,client:i.cid||null,due:i.due,pri:i.pri,status:'todo',memo:i.memo,subs:[],created:Date.now(),doneAt:null});return;}
     if(i.t==='log'){const id=uid();logs.push(id);S.logs.push({id,at:r.at,src:from==='program'?'자동화':'GPT',client:i.cid||null,title:i.title,summary:i.summary,points:i.points,theirs:[],text:'',taskIds:[]});return;}
-    const ym=i.t==='payroll'||i.t==='filing',per=ym?i.ym:i.year;let w=i.order&&WKS().find(x=>x.id===i.order);if(!w)w=wkNew({...(i.order?{id:i.order}:{}),src:i.order?'닷':'프로그램',work:i.t,client:i.cid,cn:i.cn,per});
+    const ym=i.t==='payroll'||i.t==='filing',per=ym?i.ym:i.year||'';let w=i.order&&WKS().find(x=>x.id===i.order);if(!w)w=wkNew({...(i.order?{id:i.order}:{}),src:i.order?'닷':'프로그램',work:i.t,client:i.cid,cn:i.cn,per});
     w.client=w.client||i.cid;w.chk=0;if(ym){if(w.hold)w.lines=[];w.bad=!i.ok&&!i.wait;w.hold=i.wait;if(!i.wait)w.revs=w.revs.filter(v=>!v.me||v.final!=null);/* 프로그램 창에서 이미 답한 질문은 닫음 */}w.miss=!w.client;
     if(ym){w.lines.push((i.ok||i.wait&&i.pay?`${i.people}명 · 지급 ${won(i.pay)}원${i.net?` · 차인 ${won(i.net)}원`:''}`:i.wait?'확인을 기다리는 중':'멈춤')+(i.note?' · '+i.note:''));if((i.ok||i.wait&&i.pay)&&i.cid){const W=S.rpt.wh[i.ym]=S.rpt.wh[i.ym]||{},x=W[i.cid]=W[i.cid]||{};if(i.pay)x.amt={p:i.people,pay:i.pay,net:i.net};if(i.ok){x['급여']='○';if(i.t==='filing')x.made=Date.now();}}}
+    else if(i.t==='hometax_login'){w.bad=!i.ok;w.lines=[(i.ok?'로그인했어요':'로그인하지 못했어요')+(i.note?' · '+i.note:'')];}
     else if(i.t==='slip')w.lines.push(`${i.work}: 전송 ${won(i.sent)||0}건 · 남음 ${won(i.fail)||0}건${i.note?' · '+i.note:''}`);
     else w.lines.push(...(i.diffs.length?i.diffs:['차이 없음']),...(i.note?[i.note]:[]));
     if(w.miss)w.lines.push('거래처에서 찾지 못한 업체예요. 신고 현황에는 반영하지 않았어요.');w.lines=w.lines.slice(-80);
@@ -1402,7 +1404,7 @@ function linkApply(r,from){const ids=[],logs=[],wk=[];
 function revAsk(){if(AR().some(x=>x.kind==='review'&&x.status==='wait'))return;AR().push({id:uid(),kind:'review',name:'세무 검토 (Claude 의견)',status:'wait',result:'PC 차례를 기다리는 중',created:Date.now(),doneAt:null});S.autoReq=AR().slice(-30);}
 /* 닷이 남긴 지시. 바로 프로그램으로 넘어가되, 전송·제출이 들어간 지시는 내가 승인해야 가져감 */
 function orderIn(d){if(!d||d.kind!=='workapp-order'||!/^[A-Za-z0-9_-]{6,60}$/.test(d.id||''))throw new Error('지시 형식');if(WKS().some(w=>w.id===d.id))return false;
-  const s=(v,n)=>String(v==null?'':v).slice(0,n),work=WK[d.work]?d.work:'other',per=s(d.period,7);const cid=linkClient(d,true),dup=cid&&work!=='other'&&wkLive(cid,work,per);
+  const s=(v,n)=>String(v==null?'':v).slice(0,n),work=WK[d.work]?d.work:'other',per=work==='hometax_login'?'':s(d.period,7);const cid=linkClient(d,true),dup=cid&&work!=='other'&&wkLive(cid,work,per);
   wkNew({id:d.id,src:'닷',work,client:cid,cn:s(d.client,40),per:/^\d{4}(-\d{2})?$/.test(per)?per:'',title:work==='other'?s(d.title,120):'',memo:s(d.memo,500),submit:!!d.submit,batch:s(d.batch,60),...(dup?{lines:['같은 업무가 이미 진행 중이에요. 한 번 더 시키려면 승인을 눌러 주세요.']}:{}),...((work==='payroll'||work==='filing')&&/^20\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(d.paydate||'')?{paydate:d.paydate}:{}),miss:!cid,st:!cid||work==='other'?'check':digits(cl(cid).bizno).length!==10?'stop':d.submit||dup?'ask':'todo'});return true;}
 function opinionIn(d){if(!d||d.kind!=='workapp-opinion'||!['GPT','Claude'].includes(d.by))throw new Error('의견 형식');const w=WKS().find(x=>x.revs.some(v=>v.id===d.id));if(!w)return false;const v=w.revs.find(x=>x.id===d.id),k=d.by==='GPT'?'gpt':'claude',s=(x,n)=>String(x==null?'':x).slice(0,n);
   if(v.final!=null)return false;const p=v.options.indexOf(String(d.pick));v[k]={pick:p,text:s(p<0?d.pick:'',120),reason:s(d.reason,800),basis:s(d.basis,300),at:Date.now()};wkSettle(w);return true;}
@@ -1418,7 +1420,7 @@ function wkReport(){const V=secVals(),T=x=>safeTxt(x,V),d0=new Date(todayStr()+'
     bookkeepingBehind:{upTo:py,count:homeProgLate().n},unpaidClients:S.clients.filter(c=>unpaidList(c.id).length).map(c=>({client:c.name,months:unpaidList(c.id).length}))};}
 const wkLive=(cid,work,per)=>WKS().find(w=>w.client===cid&&w.work===work&&w.per===per&&(['ask','todo','doing','review'].includes(w.st)||w.st==='check'&&w.hold));
 /* 체크한 업체마다 지시 하나씩. 프로그램이 순서대로 한 곳씩 함 */
-function wkMany(ids,o){const nb=[],dup=[],b=uid();let n=0;S.clients.filter(c=>ids.includes(c.id)).forEach(c=>{if(digits(c.bizno).length!==10)nb.push(c.name);else if(wkLive(c.id,o.work,o.per))dup.push(c.name);else{wkNew({...o,client:c.id,batch:b});n++;}});
+function wkMany(ids,o){if(o.work==='hometax_login'){if(ids.length>1){toast('홈택스 로그인은 한 번에 한 곳만 할 수 있어요');return 0;}o={...o,per:''};}const nb=[],dup=[],b=uid();let n=0;S.clients.filter(c=>ids.includes(c.id)).forEach(c=>{if(digits(c.bizno).length!==10)nb.push(c.name);else if(wkLive(c.id,o.work,o.per))dup.push(c.name);else{wkNew({...o,client:c.id,batch:b});n++;}});
   toast([n?`${n}곳에 지시했어요: ${WK[o.work]}`:'새로 지시한 곳이 없어요',dup.length?`이미 진행 중 ${dup.length}곳(${dup.slice(0,3).join(', ')})`:'',nb.length?`사업자번호 없음 ${nb.length}곳(${nb.slice(0,3).join(', ')})`:''].filter(Boolean).join(' · '));return n;}
 const wkBiz=w=>{const c=cl(w.client);if(w.work==='other'||c&&digits(c.bizno).length===10)return true;toast('거래처에 사업자번호가 없어서 지시할 수 없어요');return false;};
 function wkAct(v){const [a,id,k,n]=v.split('|');const w=WKS().find(x=>x.id===id);if(!w)return;
@@ -1455,11 +1457,11 @@ function vWork(){const f=ui.wf||'me',W=WKS().slice().sort((a,b)=>b.upd-a.upd),F=
   <div class="wks">${L.slice(0,lim).map(w=>wkCard(w)).join('')||'<div class="card"><div class="empty">여기에 해당하는 업무가 없어요</div></div>'}${L.length>lim?'<button class="btn g" data-a="wkMore" style="justify-content:center">더 보기</button>':''}</div>`;}
 /* ---------- 말로 지시: 업체·달·업무를 읽어 지시로 바꿈 ---------- */
 function cmdRead(text){const t=String(text||'').trim(),n=norm(t);if(!n)return null;
-  const work=/계정\s*대사|대사/.test(t)?'recon':/전표|분개/.test(t)?'slip':/급여\s*입력/.test(t)?'payroll':/급여|원천세|신고서/.test(t)?'filing':'';
+  const work=/로그인/.test(t)?'hometax_login':/계정\s*대사|대사/.test(t)?'recon':/전표|분개/.test(t)?'slip':/급여\s*입력/.test(t)?'payroll':/급여|원천세|신고서/.test(t)?'filing':'';
   let rest=n;const ids=[];liveC().map(c=>[c.id,norm(c.name)]).filter(x=>x[1].length>1).sort((a,b)=>b[1].length-a[1].length).forEach(([id,k])=>{if(rest.includes(k)){ids.push(id);rest=rest.split(k).join(' ');}});
   const last=pgAdd(pgNow(),-1),ym=t.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})/),mo=t.match(/(?:^|[^\d])(\d{1,2})\s*월/),yr=t.match(/(20\d{2})\s*년?/);let per=last;
   if(ym&&+ym[2]>=1&&+ym[2]<=12)per=`${ym[1]}-${pad(+ym[2])}`;else if(mo&&+mo[1]>=1&&+mo[1]<=12){const y=+pgNow().slice(0,4),p=`${y}-${pad(+mo[1])}`;per=p>pgNow()?`${y-1}-${pad(+mo[1])}`:p;}else if(/이번\s*달/.test(t))per=pgNow();
-  const mth=work==='filing'||work==='payroll',send=/전송|제출/.test(t);return {text:t,work,ids,per:mth?per:yr?yr[1]:per.slice(0,4),submit:work==='slip'&&send,noSend:mth&&send};}
+  const mth=work==='filing'||work==='payroll',send=/전송|제출/.test(t);return {text:t,work,ids,per:work==='hometax_login'?'':mth?per:yr?yr[1]:per.slice(0,4),submit:work==='slip'&&send,noSend:mth&&send};}
 function cmdHint(){const r=cmdRead(ui.cmd);if(!r)return '업체 이름과 할 일을 적으세요. 달을 안 적으면 지난달로 해요.';
   if(!r.work)return `할 일로 저장해요: <b>${esc(r.text)}</b>`;const nm=r.ids.map(cname);
   if(!nm.length)return `<b>${WK[r.work]} ${wkPer(r.per)}</b> · 업체 이름을 찾지 못했어요. 거래처에 적힌 이름으로 써 주세요.`;
@@ -1536,7 +1538,7 @@ function sPanel(D,J){const x=D.R.find(r=>r.c.id===ui.sp);if(!x)return '';const c
   ${D.isWh&&x.k&&(whAmt(c.id,D.d.sel)||whAmt(c.id,pgAdd(D.d.sel,-1)))?`<h3>급여</h3>${sCmp(c.id,D.d.sel)}`:''}
   <h3>거래처 정보</h3><div class="srw">${kv('사업자번호',c.bizno,1)}${kv('법인번호',c.corpno,1)}${kv('대표자',c.ceo)}${kv('이메일',c.email,1)}${kv('주소',c.addr,1)}${kv('업종',[c.biz1,c.biz2].filter(Boolean).join(' / '))}${kv('기장료',c.fee?won(c.fee)+'원':'')}${kv('개업일',c.open)}</div>${c.memo?`<p class="smm">${esc(c.memo)}</p>`:''}
   <div id="vaultBox" style="margin-top:14px"></div>${v.card?`<img class="scd" src="${esc(v.card)}" alt="${esc(c.name)} 보안카드">`:''}
-  <div class="sbs"><button class="btn g s" data-client="${c.id}">전체 정보·수정</button><button class="btn g s" data-s="doc|${c.id}">이 업체 문서</button></div>
+  <div class="sbs"><button class="btn g s" data-client="${c.id}">전체 정보·수정</button>${v.htId?`<button class="btn g s" data-s="login|${c.id}">프로그램으로 홈택스 로그인</button>`:''}<button class="btn g s" data-s="doc|${c.id}">이 업체 문서</button></div>
   ${rule.map(([n,t])=>`<h3>${n}</h3><p class="smm">${esc(t)}</p>`).join('')}${tk.length?`<h3>할 일</h3><div class="rl">${tk.slice(0,6).map(taskRow).join('')}</div>`:''}
   ${hist.length||logs.length?`<h3>기록</h3><p class="smm">${hist.map(w=>`${md(ymd(new Date(w.upd)))} ${esc(wkTitle(w))} ${WS[w.st][0]}`).concat(logs.map(l=>`${md(ymd(new Date(l.at)))} ${esc(l.title||l.summary||'기록')}`)).join('\n')}</p>`:''}</section>`;}
 /* 결재함: 정할 것을 한 장씩 */
@@ -1578,7 +1580,7 @@ function sRun(k,L,D){const j=sJobs(D)[k];L=L.filter(j.f);if(!L.length)return;con
   toast(`${n} ${k==='got'?'자료 받음으로':k==='prev'?'지난달과 같음으로':k==='give'?'전달함으로':'끝냄으로'} 표시했어요`,()=>{old.forEach(([i,o])=>{if(o)P[i]=JSON.parse(o);else delete P[i];});save();render();});}
 function sAct(v){const [a,k]=v.split('|'),Z=sSel();
   if(a==='view'){ui.sv=k;ui.sp='';ui.sj='';Z.clear();render();scrollTo(0,0);return;}
-  if(a==='doc')return docForm(k);if(a==='ck')Z.has(k)?Z.delete(k):Z.add(k);else if(a==='open')ui.sp=ui.sp===k?'':k;else if(a==='close')ui.sp='';else if(a==='fold')ui.sf[k]=!ui.sf[k];else if(a==='skip')ui.sk=(ui.sk||[]).filter(x=>x!==k).concat(k);else if(a==='clr'){Z.clear();ui.sj='';}
+  if(a==='doc')return docForm(k);if(a==='login'){wkMany([k],{work:'hometax_login',st:'todo'});save();render();linkSync();return;}if(a==='ck')Z.has(k)?Z.delete(k):Z.add(k);else if(a==='open')ui.sp=ui.sp===k?'':k;else if(a==='close')ui.sp='';else if(a==='fold')ui.sf[k]=!ui.sf[k];else if(a==='skip')ui.sk=(ui.sk||[]).filter(x=>x!==k).concat(k);else if(a==='clr'){Z.clear();ui.sj='';}
   else if(a==='all'){const A=[...document.querySelectorAll('[data-s^="ck|"]')].map(x=>x.dataset.s.slice(3)),all=A.every(x=>Z.has(x));A.forEach(x=>all?Z.delete(x):Z.add(x));}
   else{const D=sData(),J=sJobs(D);
     if(a==='job'){const off=!k||ui.sj===k;ui.sv='tab';ui.sj=off?'':k;ui.sq='';Z.clear();if(!off&&!J[k].one)D.R.filter(J[k].f).forEach(x=>Z.add(x.c.id));}
@@ -1656,6 +1658,9 @@ async function traitLoad(){if(TRAIT)return TRAIT;try{TRAIT=(await kvGet('trait')
   if(F&&user)try{const x=await F.FS.getDoc(fileRef('trait'));if(x.exists()&&(!TRAIT||x.data().at>TRAIT.at))TRAIT={at:x.data().at,d:JSON.parse(x.data().data)};}catch(e){}return TRAIT;}
 function traitOf(c,k){if(!TRAIT||!c)return '';const key=s=>xn(String(s).replace(/\(주\)|㈜/g,'')),n=key(c.name),L=TRAIT.d.items.filter(x=>x.k===k&&(!x.type||x.type===c.type)),h=L.filter(x=>key(x.n)===n);
   const g=h.length?h:L.filter(x=>{const m=key(x.n);return m.length>=3&&n.startsWith(m);});return g.length===1?g[0].t:'';}
+/* 홈택스 아이디·비밀번호를 프로그램 창에 붙여넣을 모양으로 클립보드에만 복사(파일로는 내보내지 않음) */
+function htCopy(){if(S.vault)return toast('거래처에서 보안 정보 잠금을 먼저 풀어 주세요');const c1=x=>String(x||'').replace(/[\t\r\n]/g,' ').trim(),L=S.clients.filter(c=>c.status!=='폐업').map(c=>[c,(S.sec||{})[c.id]||{}]).filter(([,v])=>c1(v.htId)&&c1(v.htPw));if(!L.length)return toast('저장된 홈택스 아이디와 비밀번호가 없어요');
+  navigator.clipboard.writeText(L.map(([c,v])=>[c1(c.name),digits(c.bizno),c1(v.htId),String(v.htPw).replace(/[\t\r\n]/g,'')].join('\t')).join('\n')).then(()=>toast(`${L.length}곳을 복사했어요. 프로그램 창에 바로 붙여넣으세요`),()=>toast('복사하지 못했어요'));}
 /* GPT */
 const GJ={pay:'급여·원천세',gl:'분개·기장',todo:'할 일 정리',msg:'카톡 답장 쓰기'};
 const GP_FMT=()=>`[업무웹앱에 넣을 답]
@@ -1694,6 +1699,7 @@ function linkCard(){const on=linkSt.st==='on',pc=isPC()&&!!window.showDirectoryP
 function vLink(){if(!TRAIT&&!ui._tr){ui._tr=1;traitLoad().then(t=>{if(t&&ui.tab==='link'&&!ui.drawer)render();});}
   const job=ui.gj||'pay',c=cl(ui.gc),k=job==='gl'?'gl':'pay',need=job==='pay'||job==='gl';
   return head('연동')+`<div class="lkw">${linkCard()}
+  ${isPC()?`<div class="card lkc"><h2>프로그램에 홈택스 로그인 정보 옮기기</h2><p class="note">업체별 아이디와 비밀번호를 복사해요. 자동화 프로그램 창에만 붙여넣고, ChatGPT나 카톡에는 붙여넣지 마세요. 옮긴 뒤에는 다른 글을 하나 복사해 지워 주세요.</p><div class="lkb"><button class="btn g s" data-a="htCopy">홈택스 정보 복사</button></div></div>`:''}
   <div class="card lkc"><h2>GPT에 맡기기</h2><div class="seg lkb">${Object.entries(GJ).map(([j,n])=>`<button class="btn s ${j===job?'':'g'}" data-gj="${j}" aria-pressed="${j===job}">${n}</button>`).join('')}</div>
     <div class="lkb"><select class="sel" data-gsel="gc" aria-label="거래처"><option value="">${job==='todo'?'전체 거래처':'거래처 고르기'}</option>${liveC().sort((a,b)=>sortKey(a).localeCompare(sortKey(b),'ko')).map(x=>`<option value="${x.id}" ${x.id===ui.gc?'selected':''}>${esc(x.name)}${x.type==='개인'?' (개인)':''}</option>`).join('')}</select>
     ${job==='pay'?`<input type="month" class="lkm" data-gsel="gm" aria-label="귀속연월" value="${ui.gm||pgAdd(pgNow(),-1)}">`:''}${need&&c?`<span class="chip ${traitOf(c,k)?'grn':'amb'}">${traitOf(c,k)?'업체특성 포함':TRAIT?'업체특성 없음':'업체특성 아직 안 불러옴'}</span>`:''}</div>
@@ -3012,7 +3018,7 @@ document.addEventListener('click',e=>{
     taskDel:()=>{const x=S.tasks.find(t=>t.id===ui.openTask);const i=S.tasks.indexOf(x);S.tasks.splice(i,1);save();closeDrawer();toast('삭제했어요',()=>{S.tasks.splice(i,0,x);save();render();});},
     payTpl:()=>{$('#mbox').classList.remove('mbw','mbx');$('#mbox').innerHTML=`<h3>엑셀 양식 받기</h3><p class="note">CMS·홈택스 파일이 없으면 양식에 적어서 <b>📥 엑셀 올리기</b>로 올리세요. 자동으로 정리돼요.</p><button class="btn g" data-a="xlTplPay" style="justify-content:center">수금 양식 (청구·입금·미수)</button><button class="btn g" data-a="xlTplInv" style="justify-content:center">세금계산서 발행 양식</button><button class="btn" data-a="modalClose" style="justify-content:center">닫기</button>`;$('#modal').classList.add('on');}, xlTplPay:()=>xlTpl('pay'), xlTplInv:()=>xlTpl('inv'), xlTplCl:()=>xlTpl('client'),
     slip5, arCancel:()=>arCancel(el.dataset.id), payDb:()=>payDb(false), payDbPick:()=>payDb(true), repReset, payUp, xmSave, cDelete, xlTpl, xlClientUp, payRep, repXls, repPrint, repY:()=>{},  jobNew:jobForm, jobSave, jobRun:()=>{const r=S.jobs.filter(j=>j.status==='ready');if(!r.length)return;if(!confirm(`올려둔 작업 ${r.length}건을 일괄 수행할까요?`))return;r.forEach(j=>j.status='wait');S.jobReq=Date.now();save();render();toast(`${r.length}건 수행 요청했어요`);},
-    linkPick, linkNow:()=>{linkSt.wrote=0;linkSync(true);}, cmdGo, docAll:()=>docForm(''), docDot:()=>docSave(false), docFull:()=>docSave(true), gptCopy, gptRead, gptApply, wkForm, wkAdd:()=>wkAdd(false), wkDone:()=>wkAdd(true), wkMore:()=>{ui.wkn=(ui.wkn||40)+40;render();},
+    linkPick, linkNow:()=>{linkSt.wrote=0;linkSync(true);}, cmdGo, htCopy, docAll:()=>docForm(''), docDot:()=>docSave(false), docFull:()=>docSave(true), gptCopy, gptRead, gptApply, wkForm, wkAdd:()=>wkAdd(false), wkDone:()=>wkAdd(true), wkMore:()=>{ui.wkn=(ui.wkn||40)+40;render();},
     live:openLive, logs:()=>{ui.tab='logs';closeDrawer();}
   };
   if(acts[a]) acts[a]();
