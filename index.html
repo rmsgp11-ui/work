@@ -330,6 +330,10 @@ body.wide main{max-width:1760px}
 .db textarea{min-height:110px;resize:vertical}
 .r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .r3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.lkw{display:grid;gap:14px;max-width:860px}.lkc{padding:16px 18px;display:flex;flex-direction:column;gap:12px}.lkc h2{font-size:16px;margin:0;display:flex;gap:8px;align-items:center}
+.lkb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.lkb .sel{max-width:100%}.lkm{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.lkta{width:100%;min-height:110px;box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 11px;resize:vertical}.lkr{font-size:14px;overflow-wrap:anywhere}
+.lklist{display:flex;flex-direction:column;gap:10px;max-height:50vh;overflow:auto}.lklist label{display:flex;gap:9px;align-items:flex-start}.lklist input{flex:none;width:auto;margin-top:5px}.lklist label>span{flex:1;min-width:0;overflow-wrap:anywhere}.lklist .chip{white-space:normal}.lklist small{display:block;color:var(--sub)}
 .note{font-size:13px;color:var(--sub);margin:0}
 .box{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .box h4{margin:0 0 8px;font-size:13px;color:var(--sub);display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -685,7 +689,7 @@ async function boot(){
         const take=cu>lu||(cu<lu&&cu>ls);
         if(take){if(lu>ls)bakLocal(cu<lu?'충돌 — 클라우드 자료로 바꾸기 전':'바꾸기 전',JSON.stringify(S));try{S=migrate(JSON.parse(d.data));S.syncAt=cu;localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} if(first)ui._rr=null; if(!ui.drawer)render();}
         else if(cu<lu) push();
-        setSync('☁️ 저장됨');payDbAuto();arDispatch();collabWatch();
+        setSync('☁️ 저장됨');payDbAuto();arDispatch();linkAuto();
       },e=>setSync(e&&e.code==='permission-denied'?'권한 없음 — 규칙 확인':'연결 끊김',true));
     });
   }catch(e){synced=true;gate('연결이 안 됐어요. 인터넷을 확인하고 새로고침해 주세요.','<button class="btn" onclick="location.reload()">새로고침</button>');}
@@ -723,11 +727,11 @@ function parse(text){
 }
 
 /* ---------- 화면 ---------- */
-const TABS=[{id:'home',n:'홈',ic:'🏠'},{id:'tasks',n:'할 일',ic:'✅'},{id:'rep',n:'신고 현황',sn:'신고',ic:'📋'},{id:'prog',n:'기장 진도',sn:'진도',ic:'📊'},{id:'cal',n:'세무달력',sn:'달력',ic:'📅'},{id:'clients',n:'거래처',ic:'🏢'},{id:'logs',n:'기록',ic:'📞'},{id:'collab',n:'회계사 소통',sn:'소통',ic:'💬'},{id:'jobs',n:'위하고 작업',sn:'위하고',ic:'🤖'},{id:'auto',n:'자동화',ic:'⚙️'},{id:'pay',n:'수금',ic:'💰'}];
+const TABS=[{id:'home',n:'홈',ic:'🏠'},{id:'tasks',n:'할 일',ic:'✅'},{id:'rep',n:'신고 현황',sn:'신고',ic:'📋'},{id:'prog',n:'기장 진도',sn:'진도',ic:'📊'},{id:'cal',n:'세무달력',sn:'달력',ic:'📅'},{id:'clients',n:'거래처',ic:'🏢'},{id:'logs',n:'기록',ic:'📞'},{id:'link',n:'연동',ic:'🔗'},{id:'jobs',n:'위하고 작업',sn:'위하고',ic:'🤖'},{id:'auto',n:'자동화',ic:'⚙️'},{id:'pay',n:'수금',ic:'💰'}];
 const openT=t=>t.status!=='done';
 function badges(){
   const t=todayStr();
-  return {collab:(collabN.req||0)+(collabN.nw||0),tasks:S.tasks.filter(x=>openT(x)&&x.due&&x.due<=t).length,pay:S.clients.filter(c=>unpaidList(c.id).length).length,jobs:S.jobs.filter(j=>j.status==='check'||j.status==='fail'||(j.status==='done'&&j.review&&!j.reviewed)).length,auto:(S.autos||[]).reduce((a,r)=>a+(r.review||[]).filter(x=>!x.done).length,0)};
+  return {link:linkSt.st==='perm'||linkSt.err?1:0,tasks:S.tasks.filter(x=>openT(x)&&x.due&&x.due<=t).length,pay:S.clients.filter(c=>unpaidList(c.id).length).length,jobs:S.jobs.filter(j=>j.status==='check'||j.status==='fail'||(j.status==='done'&&j.review&&!j.reviewed)).length,auto:(S.autos||[]).reduce((a,r)=>a+(r.review||[]).filter(x=>!x.done).length,0)};
 }
 /* 매월 반복 할 일: 이번 달·다음 달 것을 미리 만들어 둠 */
 function runRoutines(){if(!S.routines||!S.routines.length)return false;const t=todayStr();let ch=false;
@@ -746,7 +750,7 @@ function render(){
   $('#mtitle').textContent=TABS.find(x=>x.id===ui.tab).n;
   const _sk=[ui.tab,ui.rk,ui.rwm,ui.rvp,ui.rv,ui.ry,ui.rmode].join('|'),_same=ui._sk===_sk;ui._sk=_sk;
   const _SS='#main,.rscroll,.cleft,.rsl,.rmain,.fixframe',_se=document.scrollingElement,_ws=[_se.scrollTop,_se.scrollLeft],_ks=_same?[...document.querySelectorAll(_SS)].map(e=>[e.scrollTop,e.scrollLeft]):null;
-  if(!(ui.tab==='collab'&&$('#collabF')))$('#main').innerHTML=({collab:vCollab,home:vHome,tasks:vTasks,cal:vCal,clients:vClients,pay:vPay,logs:vLogs,jobs:vJobs,prog:vProg,rep:vRep,auto:vAuto})[ui.tab]();
+  $('#main').innerHTML=({link:vLink,home:vHome,tasks:vTasks,cal:vCal,clients:vClients,pay:vPay,logs:vLogs,jobs:vJobs,prog:vProg,rep:vRep,auto:vAuto})[ui.tab]();
   if(_same){[...document.querySelectorAll(_SS)].forEach((e,i)=>{const v=_ks[i];if(v){e.scrollTop=v[0];e.scrollLeft=v[1];}});_se.scrollTop=_ws[0];_se.scrollLeft=_ws[1];}
   if(ui.tab!=='clients'||(ui.vcur&&ui.selClient&&ui.vcur.id!==ui.selClient))cardClose();else setTimeout(cardPos,0);
   if(ui.syncT) setSync(ui.syncT,ui.syncE);
@@ -1245,33 +1249,125 @@ function vPay(){
       <div class="card list">${UL.map(urow).join('')||'<div class="empty">밀린 미수가 없어요</div>'}</div></div>
     </div></div></div>`})()}`;
 }
-/* ---------- 회계사 소통방(talk.html, Firestore collab/{방}) ---------- */
-let collabDocs=[];
-function collabNw(){const R=collabRoom();let S={};try{S=JSON.parse(localStorage.getItem('collab.seen2.'+R)||'{}')}catch(e){}
-  const nw=collabDocs.filter(x=>x.by!==(user&&user.uid)&&x.at>Math.max(S['*']||0,S[x.client||'(공통)']||0)).length;if(nw!==collabN.nw){collabN.nw=nw;render();}}
-window.addEventListener('storage',e=>{if(e.key&&e.key.startsWith('collab.seen2.'))collabNw();});
-let collabN={req:0,nw:0},collabUn=null,collabClientsAt=0;
-const collabRoom=()=>localStorage.getItem('collab.room')||'';
-function vCollab(){return `<iframe id="collabF" src="talk.html" style="width:100%;height:calc(100vh - 40px);border:0;border-radius:12px;background:var(--panel)"></iframe>`;}
-function collabWatch(){
-  const R=collabRoom();if(!F||!user||!R)return;
-  if(Date.now()-collabClientsAt>6e5){collabClientsAt=Date.now();const act=S.clients.filter(c=>c.status!=='폐업'),names=act.map(c=>c.name),cinfo=act.map(c=>({n:c.name,ceo:c.ceo||'',ct:c.contact||''}));F.FS.updateDoc(F.FS.doc(F.db,'collab',R),{clients:F.FS.arrayUnion(...names),cinfo}).catch(()=>{});}
-  if(collabUn)return;
-  let first=true;const un1=F.FS.onSnapshot(F.FS.query(F.FS.collection(F.db,'collab',R,'items'),F.FS.where('status','==','open')),s=>{const n=s.docs.filter(d=>d.data().by!==user.uid).length;if(n!==collabN.req){collabN.req=n;render();}},()=>{});
-  const un2=F.FS.onSnapshot(F.FS.query(F.FS.collection(F.db,'collab',R,'items'),F.FS.orderBy('at','desc'),F.FS.limit(100)),s=>{
-    collabDocs=s.docs.map(d=>d.data());
-    if(!first&&ui.tab!=='collab')s.docChanges().forEach(c=>{const x=c.doc.data();if(c.type!=='added'||x.by===user.uid)return;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.35);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.35);}catch(e){}
-      if(window.Notification&&Notification.permission==='granted'){try{const n=new Notification('💬 '+(x.byName||'회계사')+' · '+(x.client||'(공통)'),{body:(x.kind==='req'?'📌 ':'')+String(x.text).slice(0,120),tag:'collab',icon:'icon-192.png'});n.onclick=()=>{window.focus();ui.tab='collab';render();n.close();};}catch(e){}}});
-    first=false;collabNw();},()=>{});
-  collabUn=()=>{un1();un2();};
-}
-async function collabShare(id){
-  const l=S.logs.find(x=>x.id===id);if(!l)return;const R=collabRoom();
-  if(!R){toast('먼저 💬 회계사 소통 탭에서 방을 만들어 주세요');return;}
-  const c=cl(l.client),t=[l.title,l.summary,...(l.points||[]).map(p=>'· '+p),...((l.theirs||[]).length?['[상대가 할 일] '+l.theirs.join(', ')]:[])].filter(Boolean).join('\n');
-  try{await F.FS.setDoc(F.FS.doc(F.db,'collab',R,'items','log_'+l.id),{kind:'rep',client:c?c.name:'',text:t,src:l.src||'기록',by:user.uid,byName:user.displayName||'',at:l.at||Date.now(),upd:Date.now(),status:'',reviewed:false,comments:[]},{merge:true});
-    l.shared=Date.now();save();render();toast('회계사 소통방에 올렸어요');}catch(e){toast('공유 실패 ('+(e&&e.code||'오류')+')');}
-}
+/* ---------- 연동: 자동화 프로그램(폴더) · GPT(복사/붙여넣기) ----------
+   나가는 자료는 아래 linkOut/gptText에 적힌 칸만 보내고, 글은 모두 safeTxt를 거친다. S.sec(주민번호·비밀번호·보안카드)는 절대 내보내지 않음 */
+const LINK_OUT='업무웹앱_자료.json',LINK_TRAIT='업체특성.json',LINK_DONE='처리함';
+let TRAIT=null,linkSt={st:'',at:0,wrote:0,err:''},linkBusy=false,linkOn=false,gpPick=null;
+function secVals(){const out=new Set();Object.values(S.sec||{}).forEach(v=>['rrn','htPw','certPw','htId'].forEach(k=>{const x=String((v||{})[k]||'').trim();if(x.length>=4)out.add(x);if(k==='rrn'){const d=x.replace(/\D/g,'');if(d.length===13)out.add(d);}}));return [...out].sort((a,b)=>b.length-a.length);}
+function safeTxt(t,V){t=String(t==null?'':t);for(const v of V||secVals())t=t.split(v).join('[가림]');
+  return t.replace(/(?<!\d)\d{6}\s*[-–]?\s*[0-9]\d{6}(?!\d)/g,'[주민번호 가림]')
+    .replace(/(?<!\d)\d{6}\s*[-–]\s*\d?[*●xX]{3,}/g,'[주민번호 가림]')
+    .replace(/((?:비밀번호|비번|패스워드|암호|password|passwd|pw)\s*(?:은|는|이|가)?\s*[:=：]?\s*)[^\s,，)]{3,}/gi,'$1[가림]')
+    .replace(/(?<![\d-])(?:\d{2,6}(?:-\d{2,7}){2,3}|\d{4}(?: \d{4}){3})(?![\d-])/g,m=>{const d=m.replace(/\D/g,'');return d.length<10||d.length>16||/^\d{3}-\d{2}-\d{5}$/.test(m)||/^0\d{1,2}-\d{3,4}-\d{4}$/.test(m)||/^(19|20)\d{2}-\d{2}-\d{2}(-|$)/.test(m)?m:'[번호 가림]';})
+    .replace(/(?<!\d)\d{11,16}(?!\d)/g,m=>/^01\d{9}$/.test(m)?m:'[번호 가림]');}
+const digits=v=>String(v||'').replace(/\D/g,'');
+const liveC=()=>S.clients.filter(c=>c.status!=='폐업');
+/* 자동화 프로그램이 읽는 자료 */
+function linkOut(){const V=secVals(),T=x=>safeTxt(x,V),wh={};Object.keys(S.rpt.wh||{}).sort().slice(-14).forEach(ym=>{wh[ym]={};Object.entries(S.rpt.wh[ym]).forEach(([id,r])=>{const c=cl(id);if(!c||!digits(c.bizno))return;const o={};if(r.st)o['진행']=r.st;const k=WF.map(x=>x[0]).filter(f=>r[f]);if(k.length)o['소득']=k;if(r.made)o['작성']=ymd(new Date(r.made));if(r.sent)o['전송']=ymd(new Date(r.sent));if(Object.keys(o).length)wh[ym][digits(c.bizno)]=o;});});
+  const py=new Date().getFullYear();
+  return {kind:'workapp-data',v:1,at:new Date().toISOString(),
+    clients:liveC().map(c=>({name:c.name,bizno:digits(c.bizno),type:c.type||'',vat:c.vat||'',wh:c.wh||'',fy:c.fy||12,open:c.open||'',close:c.close||''})),
+    wh,progress:Object.fromEntries(liveC().filter(c=>digits(c.bizno)).map(c=>[digits(c.bizno),Object.fromEntries(PG.map(([k,n])=>[n,pgna(c.id,k)?'없음':Object.fromEntries(Object.entries((S.prog[c.id]||{})[k]||{}).filter(([ym])=>+ym.slice(0,4)>=py-1).map(([ym,v])=>[ym,PGS[v]||v]))]))])),
+    tasks:S.tasks.filter(openT).map(t=>{const c=cl(t.client);return {title:T(t.title),client:c?c.name:'',bizno:c?digits(c.bizno):'',due:t.due||''};})};}
+/* 들어오는 자료(workapp-result) 확인. from='program'만 급여·전표·대사 결과를 받을 수 있음 */
+function linkClient(o,strict){const b=digits(o.bizno);if(b.length===10){const c=S.clients.find(x=>digits(x.bizno)===b);if(c)return c.id;}
+  if(!o.client)return null;if(strict){const n=norm(o.client),h=S.clients.filter(c=>norm(c.name)===n);return h.length===1?h[0].id:null;}return matchClient(o.client);}
+function linkCheck(d,from){if(!d||d.kind!=='workapp-result'||!Array.isArray(d.items))throw new Error('업무웹앱에 넣는 형식이 아니에요');
+  const s=(v,n)=>String(v==null?'':v).slice(0,n),num=v=>{const n=+String(v==null?'':v).replace(/,/g,'');return isFinite(n)?n:0;},items=[],skip=[];
+  d.items.slice(0,300).forEach(o=>{if(!o||typeof o!=='object')return;const t=o.type,cid=linkClient(o,from==='program');
+    if(t==='task'&&o.title)items.push({t,cid,cn:s(o.client,40),title:s(o.title,120),due:dOk(o.due)?o.due:null,pri:[1,2,3,4].includes(+o.pri)?+o.pri:3,memo:s(o.memo,1000)});
+    else if(t==='log'&&(o.title||o.summary))items.push({t,cid,cn:s(o.client,40),title:s(o.title||'기록',60),summary:s(o.summary,1000),points:(Array.isArray(o.points)?o.points:[]).slice(0,8).map(x=>s(x,200))});
+    else if(from==='program'&&t==='payroll'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(o.ym||''))items.push({t,cid,cn:s(o.client,40),ym:o.ym,ok:o.status==='done',people:num(o.people),pay:num(o.pay),net:num(o.net),note:s(o.note,300)});
+    else if(from==='program'&&t==='slip')items.push({t,cid,cn:s(o.client,40),year:s(o.year,4),work:s(o.work||'자동전표',40),sent:num(o.sent),fail:num(o.fail),note:s(o.note,300)});
+    else if(from==='program'&&t==='recon')items.push({t,cid,cn:s(o.client,40),year:s(o.year,4),diffs:(Array.isArray(o.diffs)?o.diffs:[]).slice(0,60).map(x=>s(x,200)),note:s(o.note,300)});
+    else skip.push(s(t,20)||'?');});
+  return {id:s(d.id,80),source:s(d.source||(from==='program'?'자동화 프로그램':'GPT'),40),at:Date.parse(d.at)||Date.now(),items,skip};}
+/* 반영. 저장은 부른 쪽에서 함 */
+function linkApply(r,from){const ids=[],logs=[],run={},review=[],nm=i=>i.cid?cname(i.cid):(i.cn||'업체 미지정');
+  const line=(i,x)=>{const n=nm(i);(run[n]=run[n]||{name:n,items:[]}).items.push(x);if(!i.cid)review.push({client:n,text:'업무웹앱 거래처에서 찾지 못했어요. 신고 현황에는 반영하지 않았어요.'});};
+  r.items.forEach(i=>{
+    if(i.t==='task'){if(S.tasks.some(x=>openT(x)&&x.title===i.title&&(x.client||null)===(i.cid||null)))return;const id=uid();ids.push(id);S.tasks.push({id,title:i.title,client:i.cid||null,due:i.due,pri:i.pri,status:'todo',memo:i.memo,subs:[],created:Date.now(),doneAt:null});}
+    else if(i.t==='log'){const id=uid();logs.push(id);S.logs.push({id,at:r.at,src:from==='program'?'자동화':'GPT',client:i.cid||null,title:i.title,summary:i.summary,points:i.points,theirs:[],text:'',taskIds:[]});}
+    else if(i.t==='payroll'){line(i,{work:`급여 ${i.ym.replace('-','.')}`,sent:null,fail:null,reason:(i.ok?`${i.people}명 · 지급 ${won(i.pay)}원${i.net?` · 차인 ${won(i.net)}원`:''}`:'멈춤')+(i.note?' · '+i.note:'')});
+      if(i.ok&&i.cid){const W=S.rpt.wh[i.ym]=S.rpt.wh[i.ym]||{},x=W[i.cid]=W[i.cid]||{};x['급여']='○';}else if(!i.ok)review.push({client:nm(i),text:`급여 ${i.ym.replace('-','.')} 멈춤${i.note?': '+i.note:''}`});}
+    else if(i.t==='slip'){line(i,{work:`${i.year?i.year+' ':''}${i.work}`,sent:i.sent,fail:i.fail,reason:i.note});}
+    else if(i.t==='recon'){line(i,{work:`${i.year?i.year+' ':''}계정대사`,sent:null,fail:null,reason:i.diffs.length?`차이 ${i.diffs.length}건`:'차이 없음'+(i.note?' · '+i.note:'')});i.diffs.forEach(x=>review.push({client:nm(i),text:x}));}});
+  const C=Object.values(run);if(C.length)(S.autos=S.autos||[]).push({id:uid(),at:r.at,title:r.source,link:1,clients:C,review:review.map(x=>({done:false,...x}))});
+  return {ids,logs,tasks:ids.length,runs:C.length};}
+const linkSeen=()=>{try{return JSON.parse(localStorage.getItem('link.seen')||'[]');}catch(e){return [];}};
+async function linkPerm(ask){const h=await idbGet('linkDir');if(!h)return null;try{let p=await h.queryPermission({mode:'readwrite'});if(p!=='granted'&&ask)p=await h.requestPermission({mode:'readwrite'});linkSt.st=p==='granted'?'on':'perm';return p==='granted'?h:null;}catch(e){linkSt.st='perm';return null;}}
+async function linkWrite(h,name,txt){const w=await (await h.getFileHandle(name,{create:true})).createWritable();await w.write(txt);await w.close();}
+async function linkSync(ask){if(!window.showDirectoryPicker||!synced||linkBusy||(!user&&!TEST))return;linkBusy=true;const was=linkSt.st;
+  try{const job=async()=>{const h=await linkPerm(ask);if(!h)return;linkSt.err='';let n=0;const bad=[];
+      const files=[];for await(const [name,e] of h.entries())if(e.kind==='file')files.push([name,e]);
+      for(const [name,e] of files){if(!/^결과_.*\.json$/.test(name))continue;
+        try{const f=await e.getFile(),txt=(await f.text()).replace(/^\ufeff/,''),r=linkCheck(JSON.parse(txt),'program');const id=r.id||name,seen=linkSeen();
+          if(!seen.includes(id)&&!(S.linkSeen||[]).includes(id)){linkApply(r,'program');S.linkSeen=(S.linkSeen||[]).concat(id).slice(-100);localStorage.setItem('link.seen',JSON.stringify(seen.concat(id).slice(-300)));save();n++;}
+          const dn=await h.getDirectoryHandle(LINK_DONE,{create:true});await linkWrite(dn,name,txt);await h.removeEntry(name);
+        }catch(x){bad.push(name);}}
+      const tf=files.find(([n])=>n===LINK_TRAIT);if(tf){const f=await tf[1].getFile();await traitLoad();if(!TRAIT||TRAIT.at<f.lastModified){const d=JSON.parse((await f.text()).replace(/^\ufeff/,''));if(d&&d.kind==='workapp-trait'&&Array.isArray(d.items)){TRAIT={at:f.lastModified,d};await kvSet('trait',TRAIT);if(F&&user)F.FS.setDoc(fileRef('trait'),{data:JSON.stringify(d),at:f.lastModified,created:Date.now()}).catch(()=>{});}}}
+      if(linkSt.wrote!==(S.updated||1)){await linkWrite(h,LINK_OUT,JSON.stringify(linkOut(),null,1));linkSt.wrote=S.updated||1;}
+      linkSt.at=Date.now();if(bad.length)linkSt.err=`읽지 못한 결과 파일: ${bad.join(', ')}`;
+      if(n){toast(`자동화 결과 ${n}건을 반영했어요`);if(!ui.drawer)render();}};
+    if(navigator.locks)await navigator.locks.request('workapp-link',{ifAvailable:true},l=>l?job():null);else await job();
+  }catch(e){linkSt.err='연동 폴더를 읽거나 쓰지 못했어요 ('+(e&&e.name||'오류')+')';}
+  linkBusy=false;const sub=$('#linkSt');if(sub)sub.outerHTML=linkCard();else if(was!==linkSt.st&&!ui.drawer)render();}
+function linkAuto(){if(SALE||linkOn||!isPC())return;linkOn=true;setTimeout(()=>linkSync(),1500);setInterval(()=>linkSync(),20000);}
+async function linkPick(){if(!window.showDirectoryPicker)return toast('PC의 크롬·엣지에서만 연결할 수 있어요');
+  try{const h=await showDirectoryPicker({id:'linkDir',mode:'readwrite'});await idbSet('linkDir',h);linkSt.wrote=0;await linkSync(true);toast(`'${h.name}' 폴더를 연결했어요`);}catch(e){if(e&&e.name!=='AbortError')toast('이 폴더는 연결할 수 없어요. 연동 폴더를 골라 주세요');}}
+/* 업체특성: 거래처 자료와 따로 보관(work/{uid}/files/trait) */
+async function traitLoad(){if(TRAIT)return TRAIT;try{TRAIT=(await kvGet('trait'))||null;}catch(e){}
+  if(F&&user)try{const x=await F.FS.getDoc(fileRef('trait'));if(x.exists()&&(!TRAIT||x.data().at>TRAIT.at))TRAIT={at:x.data().at,d:JSON.parse(x.data().data)};}catch(e){}return TRAIT;}
+function traitOf(c,k){if(!TRAIT||!c)return '';const key=s=>xn(String(s).replace(/\(주\)|㈜/g,'')),n=key(c.name),L=TRAIT.d.items.filter(x=>x.k===k&&(!x.type||x.type===c.type)),h=L.filter(x=>key(x.n)===n);
+  const g=h.length?h:L.filter(x=>{const m=key(x.n);return m.length>=3&&n.startsWith(m);});return g.length===1?g[0].t:'';}
+/* GPT */
+const GJ={pay:'급여·원천세',gl:'분개·기장',todo:'할 일 정리',msg:'카톡 답장 쓰기'};
+const GP_FMT=()=>`[업무웹앱에 넣을 답]
+설명을 먼저 쓰고, 내가 업무웹앱에 저장할 할 일과 기록은 맨 끝에 아래 JSON 형식의 코드 블록 하나로 줘. 저장할 것이 없으면 JSON은 쓰지 마.
+- type은 task(할 일) 또는 log(기록)만 쓴다. client는 위에 적힌 상호를 그대로 쓴다. due는 YYYY-MM-DD 또는 null, pri는 1 긴급, 2 높음, 3 보통, 4 낮음.
+- 모르는 내용은 지어내지 말고 memo에 "확인 필요"라고 적는다.
+{"kind":"workapp-result","v":1,"source":"GPT","items":[{"type":"task","client":"","title":"","due":null,"pri":3,"memo":""},{"type":"log","client":"","title":"","summary":"","points":[]}]}`;
+function gptText(job,cid,ym,ask){const V=secVals(),T=x=>safeTxt(x,V),c=cl(cid),O=[`너는 한국 세무사무소에서 거래처 기장을 맡은 직원(나)을 돕는다. 지금은 ${nowInfo()}이다.`,'아래 내용은 거래처 정보이니 웹 검색어로 쓰지 마. 여기 없는 사실은 추측하지 말고 물어봐.'];
+  const task=t=>`- ${T(t.title)}${t.client&&!c?` (${cname(t.client)})`:''}${t.due?` · 기한 ${t.due}`:''}`;
+  O.push(`\n[할 일]\n${{pay:`${c?c.name:''} ${ym.replace('-','.')} 귀속 급여·원천세를 준비한다. 규칙대로 할 순서와 확인할 점을 정리하고, 내가 준 급여자료가 있으면 사람별 금액을 표로 만들어라.`,gl:`${c?c.name:''}의 거래를 규칙대로 분개해라. 표로 줘: 일자 | 거래처 | 품명 | 금액 | 차변 | 대변 | 공제/불공/일반 | 근거 | 보류 이유`,todo:'남은 할 일과 다가오는 기한을 보고 오늘 할 순서를 정리해라.',msg:`${c?c.name:'거래처'}에 보낼 카톡 답장을 짧고 정중하게 써라. 문구만 써 주고 금액이나 날짜를 지어내지 마라.`}[job]}`);
+  if(c){const r=(S.rpt.wh[ym]||{})[c.id]||{},kind=WF.map(x=>x[0]).filter(f=>r[f]);
+    O.push(`\n[업체]\n- 상호: ${c.name} (${c.type||''})\n- 사업자번호: ${c.bizno||'없음'}\n- 부가세: ${c.vat||'-'} · 원천세: ${c.wh||'-'} · 결산월: ${c.fy||12}월${c.biz1||c.biz2?`\n- 업종: ${T([c.biz1,c.biz2].filter(Boolean).join(' / '))}`:''}${c.memo?`\n- 메모: ${T(c.memo)}`:''}`);
+    if(job==='pay')O.push(`- ${ym.replace('-','.')} 원천세: ${r.st||'진행 전'}${kind.length?` · 소득 ${kind.join(', ')}`:''}`);}
+  if(job==='pay'||job==='gl'){const k=job==='pay'?'pay':'gl',cm=TRAIT&&TRAIT.d.common&&TRAIT.d.common[k],t=traitOf(c,k);if(cm)O.push(`\n[공통 규칙]\n${T(cm)}`);O.push(`\n[업체 규칙] (공통 규칙보다 우선)\n${t?T(t):'업체특성에 없음. 필요한 것은 먼저 물어봐.'}`);}
+  const tl=S.tasks.filter(t=>openT(t)&&(!c||t.client===c.id)).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1).slice(0,c?20:80);if(tl.length)O.push(`\n[남은 할 일]\n${tl.map(task).join('\n')}`);
+  if(!c){const t=todayStr();O.push(`\n[2주 안 세무 기한]\n${events(t,addDays(t,14)).filter(e=>doneCnt(e)<e.ids.length).map(e=>`- ${e.date} ${e.label}: ${e.ids.length-doneCnt(e)}곳 남음`).join('\n')||'- 없음'}`);}
+  else if(job!=='gl'){const L=S.logs.filter(l=>l.client===c.id).sort((a,b)=>b.at-a.at).slice(0,job==='msg'?10:5);if(L.length)O.push(`\n[최근 기록]\n${L.map(l=>`- ${ymd(new Date(l.at))} ${l.src||''}: ${T([l.title,l.summary].filter(Boolean).join(' - ')).slice(0,300)}`).join('\n')}`);}
+  if(ask)O.push(`\n[내가 준 내용]\n${T(ask)}`);
+  O.push('\n'+GP_FMT());return O.join('\n');}
+function gptParse(txt){const t=String(txt||'').replace(/[“”]/g,'"');const i=t.lastIndexOf('"workapp-result"');if(i<0)throw new Error('업무웹앱용 JSON이 없어요. GPT 답을 끝까지 복사해 주세요');
+  for(let a=t.lastIndexOf('{',i);a>=0;a=t.lastIndexOf('{',a-1)){let d=0,q=false,es=false;for(let k=a;k<t.length;k++){const ch=t[k];if(es){es=false;continue;}if(ch==='\\'){es=true;continue;}if(ch==='"'){q=!q;continue;}if(q)continue;if(ch==='{')d++;else if(ch==='}'&&--d===0){try{const o=JSON.parse(t.slice(a,k+1));if(o.kind==='workapp-result')return o;}catch(e){}break;}}if(a===0)break;}
+  throw new Error('답이 중간에 끊겼어요. 코드 블록 전체를 복사해 주세요');}
+function gptCopy(){const job=ui.gj||'pay',cid=ui.gc||'';if(!cid&&job!=='todo')return toast('거래처를 먼저 골라 주세요');const t=gptText(job,cid,ui.gm||pgAdd(pgNow(),-1),($('#gpAsk')||{}).value||'');
+  const ok=()=>toast('복사했어요. GPT에 붙여넣으세요');const box=()=>{$('#mbox').classList.remove('mbw','mbx');$('#mbox').innerHTML=`<h3>GPT에 줄 내용</h3><textarea class="lkta" id="gpOut" readonly></textarea><button class="btn" data-a="modalClose" style="justify-content:center">닫기</button>`;$('#gpOut').value=t;$('#modal').classList.add('on');$('#gpOut').select();};
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(ok,box);}
+function gptRead(){let r;try{r=linkCheck(gptParse(($('#gpIn')||{}).value),'gpt');}catch(e){return toast(e.message);}if(!r.items.length)return toast('넣을 할 일이나 기록이 없어요');gpPick=r;
+  $('#mbox').classList.remove('mbw','mbx');$('#mbox').innerHTML=`<h3>GPT 답 확인</h3><p class="note">체크한 것만 업무웹앱에 넣어요.</p><div class="lklist">${r.items.map((i,k)=>`<label><input type="checkbox" data-gpk="${k}" checked><span><b>${i.t==='task'?'할 일':'기록'}</b> ${esc(i.title)}${i.cid?` <span class="chip acc">${esc(cname(i.cid))}</span>`:i.cn?` <span class="chip amb">${esc(i.cn)}: 거래처 못 찾음</span>`:''}${i.due?` <span class="chip">${dueLabel(i.due)}</span>`:''}${i.memo||i.summary?`<small>${esc(i.memo||i.summary)}</small>`:''}</span></label>`).join('')}</div>${r.skip.length?`<p class="note">할 일·기록이 아닌 ${r.skip.length}건은 뺐어요.</p>`:''}
+    <div style="display:flex;gap:8px"><button class="btn g" data-a="modalClose" style="flex:1;justify-content:center">취소</button><button class="btn" data-a="gptApply" style="flex:1;justify-content:center">넣기</button></div>`;$('#modal').classList.add('on');}
+function gptApply(){if(!gpPick)return;const r=gpPick;r.items=r.items.filter((_,k)=>{const e=$(`[data-gpk="${k}"]`);return e&&e.checked;});gpPick=null;$('#modal').classList.remove('on');if(!r.items.length)return;const a=linkApply(r,'gpt');save();render();
+  toast(a.tasks||a.logs.length?`할 일 ${a.tasks}개, 기록 ${a.logs.length}개를 넣었어요`:'이미 있는 할 일이라 넣지 않았어요',a.tasks||a.logs.length?()=>{S.tasks=S.tasks.filter(t=>!a.ids.includes(t.id));S.logs=S.logs.filter(l=>!a.logs.includes(l.id));save();render();}:undefined);}
+function linkCard(){const on=linkSt.st==='on',pc=isPC()&&!!window.showDirectoryPicker;
+  return `<div class="card lkc" id="linkSt"><h2>자동화 프로그램 <span class="chip ${on?'grn':'amb'}">${on?'연결됨':!pc?'PC 크롬에서 연결':linkSt.st==='perm'?'다시 허용 필요':'연결 안 됨'}</span></h2>
+    <p class="note">프로그램이 끝낸 급여·전표·계정대사 결과가 여기로 들어오고, 거래처와 신고 진행은 프로그램이 읽을 수 있게 내보내요. 주민번호와 비밀번호는 내보내지 않아요.</p>
+    ${linkSt.err?`<p class="note" style="color:var(--red)">${esc(linkSt.err)}</p>`:''}
+    <div class="lkb">${pc?(on?`<button class="btn g s" data-a="linkNow">지금 주고받기</button><button class="btn g s" data-a="linkPick">폴더 바꾸기</button>${linkSt.at?`<span class="note">마지막 ${new Date(linkSt.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}</span>`:''}`:linkSt.st==='perm'?'<button class="btn s" data-a="linkNow">폴더 다시 허용</button>':'<button class="btn s" data-a="linkPick">연동 폴더 고르기</button><span class="note">업체 자동화 › 업무웹앱연동</span>'):''}</div></div>`;}
+function vLink(){if(!TRAIT&&!ui._tr){ui._tr=1;traitLoad().then(t=>{if(t&&ui.tab==='link'&&!ui.drawer)render();});}
+  const job=ui.gj||'pay',c=cl(ui.gc),k=job==='gl'?'gl':'pay',need=job==='pay'||job==='gl',L=(S.autos||[]).filter(r=>r.link).sort((a,b)=>b.at-a.at).slice(0,5);
+  return head('연동')+`<div class="lkw">${linkCard()}
+  <div class="card lkc"><h2>GPT에 맡기기</h2><div class="seg lkb">${Object.entries(GJ).map(([j,n])=>`<button class="btn s ${j===job?'':'g'}" data-gj="${j}" aria-pressed="${j===job}">${n}</button>`).join('')}</div>
+    <div class="lkb"><select class="sel" data-gsel="gc" aria-label="거래처"><option value="">${job==='todo'?'전체 거래처':'거래처 고르기'}</option>${liveC().sort((a,b)=>sortKey(a).localeCompare(sortKey(b),'ko')).map(x=>`<option value="${x.id}" ${x.id===ui.gc?'selected':''}>${esc(x.name)}${x.type==='개인'?' (개인)':''}</option>`).join('')}</select>
+    ${job==='pay'?`<input type="month" class="lkm" data-gsel="gm" aria-label="귀속연월" value="${ui.gm||pgAdd(pgNow(),-1)}">`:''}${need&&c?`<span class="chip ${traitOf(c,k)?'grn':'amb'}">${traitOf(c,k)?'업체특성 포함':TRAIT?'업체특성 없음':'업체특성 아직 안 불러옴'}</span>`:''}</div>
+    <textarea class="lkta" id="gpAsk" data-gask="1" placeholder="함께 줄 자료나 질문 (없으면 비워 두세요)" aria-label="함께 줄 자료나 질문">${esc(ui.gask||'')}</textarea>
+    <div class="lkb"><button class="btn" data-a="gptCopy">GPT에 줄 내용 복사</button><a class="btn g" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT 열기</a></div>
+    <p class="note">주민번호, 비밀번호, 계좌번호 모양의 글자는 가려요. 직원 이름과 금액은 남으니 복사한 내용을 한 번 봐 주세요.</p></div>
+  <div class="card lkc"><h2>GPT 답 넣기</h2><textarea class="lkta" id="gpIn" data-gin="1" placeholder="GPT 답을 통째로 붙여넣으세요" aria-label="GPT 답">${esc(ui.gin||'')}</textarea><div class="lkb"><button class="btn" data-a="gptRead">할 일·기록 뽑기</button></div></div>
+  ${L.length?`<div class="card lkc"><h2>최근 자동화 결과</h2>${L.map(r=>`<div class="lkr"><b>${esc(r.title)}</b> <span class="note">${new Date(r.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}</span><div>${r.clients.map(x=>`${esc(x.name)}: ${x.items.map(i=>esc(i.work+(i.reason?' '+i.reason:''))).join(', ')}`).join('<br>')}</div></div>`).join('')}<div class="lkb"><button class="btn g s" data-tab="auto">자동화 기록 전체 보기</button></div></div>`:''}</div>`;}
+/* Claude가 받아서 넣을 때도 같은 형식 사용 */
+window.__link={apply:(d,from)=>{const r=linkCheck(d,from==='gpt'?'gpt':'program'),a=linkApply(r,from);save();if(!ui.drawer)render();return {...a,skip:r.skip};},out:linkOut,sync:()=>linkSync(),state:()=>({...linkSt,trait:TRAIT?TRAIT.d.items.length:0}),text:gptText};
 function logCard(l){
   const c=cl(l.client),tasks=(l.taskIds||[]).map(id=>S.tasks.find(t=>t.id===id)).filter(Boolean);
   return `<div class="card lg" data-log="${l.id}"><div class="lh"><span class="chip ${l.src==='통화'?'grn':l.src==='카톡'?'amb':''}">${esc(l.src||'메모')}</span><b>${esc(l.title||'기록')}</b>${c?`<span class="chip acc">${esc(c.name)}</span>`:''}<span class="tm">${new Date(l.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></div>
@@ -1280,7 +1376,7 @@ function logCard(l){
       ${l.theirs&&l.theirs.length?`<div class="lab">상대가 할 일</div><ul>${l.theirs.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}
       ${tasks.length?`<div class="lab">만든 할 일</div><ul>${tasks.map(t=>`<li>${esc(t.title)}${t.status==='done'?' ✓':''}</li>`).join('')}</ul>`:''}
       ${l.text?`<div class="lab">원문</div><pre>${esc(l.text)}</pre>`:''}
-      <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><select class="sel" data-logclient="${l.id}"><option value="">거래처 없음</option>${S.clients.map(x=>`<option value="${x.id}" ${x.id===l.client?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="btn g s" data-logshare="${l.id}" style="margin-left:auto">${l.shared?'💬 공유됨 ✓':'💬 회계사 공유'}</button><button class="del" data-logdel="${l.id}">삭제</button></div></div></div>`;
+      <div style="margin-top:8px;display:flex;gap:8px;align-items:center"><select class="sel" data-logclient="${l.id}"><option value="">거래처 없음</option>${S.clients.map(x=>`<option value="${x.id}" ${x.id===l.client?'selected':''}>${esc(x.name)}</option>`).join('')}</select><button class="del" style="margin-left:auto" data-logdel="${l.id}">삭제</button></div></div></div>`;
 }
 function vLogs(){
   let logs=S.logs.slice().sort((a,b)=>b.at-a.at);const lc=ui.lc||'';
@@ -1402,16 +1498,16 @@ function vAuto(){if(pruneAutos())save();
     return `<div class="card" style="padding:16px;margin-bottom:16px">
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
         <b style="font-size:16px">${esc(r.title)}</b><span class="chip">${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}</span>
-        <span class="chip grn">전송 ${n(T.s)}</span><span class="chip ${T.f?'red':''}">미처리 ${n(T.f)}</span>
-        <span class="chip blu">카드 공제 ${n(T.d)} · 일반 ${n(T.g)}</span>${open?`<span class="chip amb">확인할 것 ${open}</span>`:''}
+        ${r.link?'':`<span class="chip grn">전송 ${n(T.s)}</span><span class="chip ${T.f?'red':''}">미처리 ${n(T.f)}</span>
+        <span class="chip blu">카드 공제 ${n(T.d)} · 일반 ${n(T.g)}</span>`}${open?`<span class="chip amb">확인할 것 ${open}</span>`:''}
       </div>
       <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px">
         <thead><tr style="text-align:left;color:var(--sub);border-bottom:1px solid var(--line)"><th style="padding:6px 8px">업체</th><th style="padding:6px 8px">작업</th><th style="padding:6px 8px;text-align:right">전송</th><th style="padding:6px 8px;text-align:right">미처리</th><th style="padding:6px 8px">카드 공제/일반</th><th style="padding:6px 8px">미처리 사유</th></tr></thead>
         <tbody>${r.clients.map(c=>c.items.map((i,k)=>`<tr style="border-bottom:1px solid var(--line)${k===0?';border-top:2px solid var(--line)':''}">
           ${k===0?`<td rowspan="${c.items.length}" style="padding:6px 8px;vertical-align:top;font-weight:700;white-space:nowrap">${esc(c.name)}${c.note?`<div style="font-weight:400;color:var(--sub);font-size:12px">${esc(c.note)}</div>`:''}</td>`:''}
           <td style="padding:6px 8px;white-space:nowrap">${esc(i.work)}</td>
-          <td style="padding:6px 8px;text-align:right;color:var(--grn);font-weight:600">${n(i.sent)}</td>
-          <td style="padding:6px 8px;text-align:right;${+i.fail?'color:var(--red);font-weight:600':'color:var(--sub)'}">${n(i.fail)}</td>
+          <td style="padding:6px 8px;text-align:right;color:var(--grn);font-weight:600">${i.sent===null?'':n(i.sent)}</td>
+          <td style="padding:6px 8px;text-align:right;${+i.fail?'color:var(--red);font-weight:600':'color:var(--sub)'}">${i.fail===null?'':n(i.fail)}</td>
           <td style="padding:6px 8px;white-space:nowrap">${i.ded!=null||i.gen!=null?`공제 ${n(i.ded)} · 일반 ${n(i.gen)}`:''}</td>
           <td style="padding:6px 8px;color:var(--sub)">${esc(i.reason||'')}</td></tr>`).join('')).join('')}</tbody></table></div>
       ${(r.review||[]).length?`<div class="sec" style="margin-top:14px"><h2>검토 중점사항</h2></div>${(()=>{const g={};r.review.forEach((x,k)=>{(x.client||'공통').split(' · ').forEach(c=>{(g[c]=g[c]||[]).push(k)})});const ord=r.clients.map(c=>c.name).filter(n=>g[n]).concat(Object.keys(g).filter(n=>!r.clients.some(c=>c.name===n)));return ord.map(c=>{const ks=g[c],left=ks.filter(k=>!r.review[k].done).length;return `<div class="card list" style="margin-bottom:10px"><div style="padding:8px 12px;font-weight:700;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center">${esc(c)}<span class="chip ${left?'amb':'grn'}">${left?'남음 '+left:'완료'}</span></div>${ks.map(k=>{const x=r.review[k];return `<div class="row" data-arv="${r.id}|${k}" style="display:flex;gap:10px;align-items:flex-start;padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line)${x.done?';opacity:.5':''}"><span style="font-size:16px">${x.done?'☑':'☐'}</span><div style="flex:1;${x.done?'text-decoration:line-through':''}">${esc(x.text)}</div></div>`}).join('')}</div>`}).join('')})()}`:''}
@@ -2505,7 +2601,7 @@ document.addEventListener('click',e=>{
   if((el=q('[data-tf]'))){ui.tf=el.dataset.tf;render();return;}
   if((el=q('[data-cf]'))){ui.cf=el.dataset.cf;render();return;}
   if((el=q('[data-subdel]'))){const x=S.tasks.find(t=>t.id===ui.openTask);x.subs=x.subs.filter(s=>s.id!==el.dataset.subdel);save();openTask(x.id);return;}
-  if((el=q('[data-logshare]'))){collabShare(el.dataset.logshare);return;}
+  if((el=q('[data-gj]'))){ui.gj=el.dataset.gj;render();return;}
   if((el=q('[data-logdel]'))){if(confirm('이 기록을 삭제할까요? (할 일은 남아요)')){S.logs=S.logs.filter(l=>l.id!==el.dataset.logdel);save();render();}return;}
   if((el=q('[data-jobact]'))){jobAct(el.dataset.jobact);return;}
   if((el=q('[data-jzoom]'))){const im=el.querySelector('img');if(im&&im.src){const w=window.open();if(w)w.document.write(`<title>첨부 사진</title><body style="margin:0;background:#111"><img src="${im.src}" style="max-width:100%;display:block;margin:auto">`);}return;}
@@ -2579,12 +2675,14 @@ document.addEventListener('click',e=>{
     taskDel:()=>{const x=S.tasks.find(t=>t.id===ui.openTask);const i=S.tasks.indexOf(x);S.tasks.splice(i,1);save();closeDrawer();toast('삭제했어요',()=>{S.tasks.splice(i,0,x);save();render();});},
     payTpl:()=>{$('#mbox').classList.remove('mbw','mbx');$('#mbox').innerHTML=`<h3>엑셀 양식 받기</h3><p class="note">CMS·홈택스 파일이 없으면 양식에 적어서 <b>📥 엑셀 올리기</b>로 올리세요. 자동으로 정리돼요.</p><button class="btn g" data-a="xlTplPay" style="justify-content:center">수금 양식 (청구·입금·미수)</button><button class="btn g" data-a="xlTplInv" style="justify-content:center">세금계산서 발행 양식</button><button class="btn" data-a="modalClose" style="justify-content:center">닫기</button>`;$('#modal').classList.add('on');}, xlTplPay:()=>xlTpl('pay'), xlTplInv:()=>xlTpl('inv'), xlTplCl:()=>xlTpl('client'),
     slip5, arCancel:()=>arCancel(el.dataset.id), payDb:()=>payDb(false), payDbPick:()=>payDb(true), repReset, payUp, xmSave, cDelete, xlTpl, xlClientUp, payRep, repXls, repPrint, repY:()=>{},  jobNew:jobForm, jobSave, jobRun:()=>{const r=S.jobs.filter(j=>j.status==='ready');if(!r.length)return;if(!confirm(`올려둔 작업 ${r.length}건을 일괄 수행할까요?`))return;r.forEach(j=>j.status='wait');S.jobReq=Date.now();save();render();toast(`${r.length}건 수행 요청했어요`);},
+    linkPick, linkNow:()=>{linkSt.wrote=0;linkSync(true);}, gptCopy, gptRead, gptApply,
     live:openLive, logs:()=>{ui.tab='logs';closeDrawer();}
   };
   if(acts[a]) acts[a]();
 });
 document.addEventListener('input',e=>{
   const el=e.target,d=el.dataset;
+  if(d.gask){ui.gask=el.value;return;}if(d.gin){ui.gin=el.value;return;}
   if(el.id==='docTpl'){S.docTpl=el.value;clearTimeout(ui._dt);ui._dt=setTimeout(save,500);return;}
   if(d.in==='wq'){ui.wq=el.value;clearTimeout(ui._st);ui._st=setTimeout(()=>{if(ui.tab!=='rep')return;const tmp=document.createElement('div');tmp.innerHTML=vRep();const r=$('.whv .rtab'),nr=tmp.querySelector('.whv .rtab');if(r&&nr)r.replaceWith(nr);},200);return;}
   if(d.in==='rq'){ui.rq=el.value;clearTimeout(ui._st);ui._st=setTimeout(()=>{if(ui.tab!=='rep')return;const tmp=document.createElement('div');tmp.innerHTML=vRep();const r=$('.rtab'),nr=tmp.querySelector('.rtab');if(r&&nr)r.replaceWith(nr);},150);return;}
@@ -2603,6 +2701,7 @@ document.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
   if(d.agadd){const [kind,per]=d.agadd.split('|'),v=el.value;el.value='';if(!v)return;if(v==='__new'){agentForm(null,d.agadd);return;}const a=agt(v);const T=S.rpt[kind]=S.rpt[kind]||{};T[per]=T[per]||{};T[per][v]=Object.assign(T[per][v]||{},a&&a.fee?{조정료:a.fee}:{});delete T[per][v].hide;save();render();return;}
   if(d.rpi){let v=el.value.trim();const f=d.rpi.split('|')[3];if(!/memo$|~n$/.test(f)&&f!=='gan'&&/^-?[\d,]+$/.test(v))v=+v.replace(/,/g,'');rptSet(d.rpi,v);if(typeof v==='number')el.value=won(v);return;}
+  if(d.gsel){ui[d.gsel]=el.value;render();return;}
   if(d.in==='sort'){ui.sort=el.value;render();return;}
   if(d.in==='pgs'){ui.pgs=el.value;render();return;}
   if(d.in==='lc'){ui.lc=el.value;ui.llim=60;render();return;}
