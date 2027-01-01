@@ -1488,10 +1488,10 @@ const sMeQ=w=>w?w.revs.filter(v=>v.me&&v.final==null):[];
 /* 금액 확인처럼 '맞음'을 누르면 되는 질문만 한꺼번에 답할 수 있음 */
 const sOkable=w=>{const q=sMeQ(w);return q.length>0&&q.every(v=>/^맞음/.test(v.options[0]||''))&&w.revs.filter(v=>revSt(v)==='me').length===q.length;};
 const sFlag=(cid,k)=>S.tasks.find(t=>openT(t)&&t.fk===k&&t.client===cid);
-function sData(){const L=dList(),d=dNow(L),pm=pgAdd(pgNow(),-1),y=+pm.slice(0,4),m=+pm.slice(5,7),step={},inv={},isWh=!!d&&d.k==='wh';
+function sData(){const L=dList(),d=dNow(L),pm=pgAdd(pgNow(),-1),bk=new Date().getDate()<=20?pgAdd(pm,-1):pm/* 지난달 기장은 20일이 지나야 밀린 것으로 봄 */,y=+bk.slice(0,4),m=+bk.slice(5,7),step={},inv={},isWh=!!d&&d.k==='wh';
   if(d)d.G.forEach(g=>g.cs.forEach(x=>step[x.c.id]={k:g.k,r:x.r}));
   const X={};if(d)(isWh?whList(+d.sel.slice(0,4),+d.sel.slice(5,7)).cs:(d.k==='vat'?vatList(d.y,d.sel):taxList(d.k,d.sel,d.due)).cs).forEach(x=>X[x.c.id]=x.r);
-  const hasInv=Object.keys(S.inv||{}).length>0;if(hasInv){const p=ui.pm;ui.pm='';try{invRows(pad(y%100)).forEach(r=>inv[r.c.id]=r);}finally{ui.pm=p;}}
+  const hasInv=Object.keys(S.inv||{}).length>0;if(hasInv){const p=ui.pm;ui.pm='';try{invRows(pm.slice(2,4)).forEach(r=>inv[r.c.id]=r);}finally{ui.pm=p;}}
   const sending=new Set(AR().filter(x=>x.kind==='send'&&d&&x.ym===d.sel&&['wait','doing'].includes(x.status)).flatMap(x=>x.cids||[]));
   const asking=new Set(AR().filter(x=>x.kind==='ask'&&d&&x.ym===d.sel&&['wait','doing'].includes(x.status)).flatMap(x=>x.cids||[]));
   const R=liveC().map(c=>{const s=step[c.id],r=X[c.id],W=WKS().filter(w=>w.client===c.id&&['ask','check','stop'].includes(w.st)&&!w.chk),slip=wkLive(c.id,'slip',String(y)),v=isWh&&s&&s.k==='me'?whLive(c.id,d.sel):null;
