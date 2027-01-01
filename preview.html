@@ -1295,7 +1295,7 @@ const wkPer=p=>p&&p.length===7?p.replace('-','.'):p||'';
 function wkNew(o){const w=Object.assign({id:uid(),at:Date.now(),upd:Date.now(),src:'나',work:'other',client:null,cn:'',per:'',title:'',st:'todo',lines:[],revs:[],memo:'',chk:0},o);WKS().push(w);
   if(S.work.length>400){const old=S.work.filter(x=>x.chk||x.st==='drop').sort((a,b)=>a.upd-b.upd).slice(0,S.work.length-400).map(x=>x.id);S.work=S.work.filter(x=>!old.includes(x.id));}return w;}
 const wkName=w=>w.client?cname(w.client)||w.cn:w.cn||'';
-const wkTitle=w=>w.title||[WK[w.work]||'업무',wkPer(w.per)].filter(Boolean).join(' ');
+const wkTitle=w=>w.title||[WK[w.work]||'업무',wkPer(w.per),w.paydate?`(지급일 ${+w.paydate.slice(4,6)}/${+w.paydate.slice(6)})`:''].filter(Boolean).join(' ');
 /* 검토 결론: 두 의견이 같은 답이고 중대하지 않으면 통과. 중대하거나 다르면 사람이 고름 */
 function revSt(v){if(v.final!=null)return 'done';if(!v.gpt||!v.claude)return 'wait';return !v.big&&v.gpt.pick>=0&&v.gpt.pick===v.claude.pick?'agree':'me';}
 function wkSettle(w){if(w.st==='drop'||w.st==='ask')return;const R=w.revs.map(revSt);if(R.includes('me'))w.st='check';else if(R.includes('wait'))w.st='review';else if(w.st==='review'||(w.st==='check'&&w.revs.length&&!w.miss))w.st=w.bad?'stop':w.miss?'check':'done';w.upd=Date.now();}
@@ -1319,11 +1319,11 @@ function revAsk(){if(AR().some(x=>x.kind==='review'&&x.status==='wait'))return;A
 /* 닷이 남긴 지시. 바로 프로그램으로 넘어가되, 전송·제출이 들어간 지시는 내가 승인해야 가져감 */
 function orderIn(d){if(!d||d.kind!=='workapp-order'||!/^[A-Za-z0-9_-]{6,60}$/.test(d.id||''))throw new Error('지시 형식');if(WKS().some(w=>w.id===d.id))return false;
   const s=(v,n)=>String(v==null?'':v).slice(0,n),work=WK[d.work]?d.work:'other',per=s(d.period,7);const cid=linkClient(d,true);
-  wkNew({id:d.id,src:'닷',work,client:cid,cn:s(d.client,40),per:/^\d{4}(-\d{2})?$/.test(per)?per:'',title:work==='other'?s(d.title,120):'',memo:s(d.memo,500),submit:!!d.submit,miss:!cid,st:!cid||work==='other'?'check':d.submit?'ask':'todo'});return true;}
+  wkNew({id:d.id,src:'닷',work,client:cid,cn:s(d.client,40),per:/^\d{4}(-\d{2})?$/.test(per)?per:'',title:work==='other'?s(d.title,120):'',memo:s(d.memo,500),submit:!!d.submit,...(work==='payroll'&&/^20\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(d.paydate||'')?{paydate:d.paydate}:{}),miss:!cid,st:!cid||work==='other'?'check':digits(cl(cid).bizno).length!==10?'stop':d.submit?'ask':'todo'});return true;}
 function opinionIn(d){if(!d||d.kind!=='workapp-opinion'||!['GPT','Claude'].includes(d.by))throw new Error('의견 형식');const w=WKS().find(x=>x.revs.some(v=>v.id===d.id));if(!w)return false;const v=w.revs.find(x=>x.id===d.id),k=d.by==='GPT'?'gpt':'claude',s=(x,n)=>String(x==null?'':x).slice(0,n);
   if(v.final!=null)return false;const p=v.options.indexOf(String(d.pick));v[k]={pick:p,text:s(p<0?d.pick:'',120),reason:s(d.reason,800),basis:s(d.basis,300),at:Date.now()};wkSettle(w);return true;}
 /* 프로그램이 가져갈 일: 승인된 것만. 검토목록: 의견이 필요한 것 */
-const wkQueue=()=>{const V=secVals();return {kind:'workapp-queue',v:1,at:new Date().toISOString(),orders:WKS().filter(w=>w.st==='todo'&&w.client&&w.work!=='other').map(w=>{const c=cl(w.client);return {id:w.id,client:c?c.name:'',bizno:c?digits(c.bizno):'',work:w.work,period:w.per,submit:!!w.submit,memo:safeTxt(w.memo,V)};}),
+const wkQueue=()=>{const V=secVals();return {kind:'workapp-queue',v:1,at:new Date().toISOString(),orders:WKS().filter(w=>w.st==='todo'&&w.client&&w.work!=='other'&&digits((cl(w.client)||{}).bizno).length===10).map(w=>{const c=cl(w.client);return {id:w.id,client:c?c.name:'',bizno:c?digits(c.bizno):'',work:w.work,period:w.per,submit:!!w.submit,paydate:w.paydate||'',memo:safeTxt(w.memo,V)};}),
   decisions:WKS().filter(w=>w.st!=='drop'&&w.upd>Date.now()-60*864e5).flatMap(w=>w.revs.map(v=>{const s=revSt(v);return s==='done'?[v,v.final,'사용자']:s==='agree'?[v,v.gpt.pick,'의견 일치']:null;}).filter(Boolean).map(([v,k,by])=>({order:w.id,key:v.id.slice(w.id.length+1),question:safeTxt(v.q,V),pick:v.options[k],by})))};};
 const wkReviews=()=>{const V=secVals();return {kind:'workapp-reviews',v:1,at:new Date().toISOString(),items:WKS().flatMap(w=>w.st==='drop'?[]:w.revs.filter(v=>revSt(v)==='wait').map(v=>({id:v.id,client:wkName(w),type:(cl(w.client)||{}).type||'',work:wkTitle(w),question:safeTxt(v.q,V),facts:safeTxt(v.facts,V),options:v.options,serious:v.big,need:[!v.gpt&&'GPT',!v.claude&&'Claude'].filter(Boolean)})))};};
 /* 닷이 읽는 보고 */
@@ -1332,19 +1332,20 @@ function wkReport(){const V=secVals(),T=x=>safeTxt(x,V),d0=new Date(todayStr()+'
   const py=pgAdd(pgNow(),-1);return {kind:'workapp-report',v:1,at:new Date().toISOString(),needsUser:W.filter(w=>['ask','check','stop'].includes(w.st)&&!w.chk).map(o),running:W.filter(w=>['todo','doing','review'].includes(w.st)).map(o),finishedToday:W.filter(w=>w.st==='done'&&w.upd>=d0).map(o),recent:W.filter(w=>w.upd>=d0-7*864e5&&w.upd<d0).slice(0,40).map(o),
     filings:homeRep().map(r=>({name:r.n,due:r.due,done:r.done,total:r.tot})),tasks:S.tasks.filter(x=>openT(x)&&x.due&&x.due<=addDays(t,7)).sort((a,b)=>a.due<b.due?-1:1).map(x=>({title:T(x.title),client:cname(x.client),due:x.due})),
     bookkeepingBehind:{upTo:py,count:homeProgLate().n},unpaidClients:S.clients.filter(c=>unpaidList(c.id).length).map(c=>({client:c.name,months:unpaidList(c.id).length}))};}
+const wkBiz=w=>{const c=cl(w.client);if(w.work==='other'||c&&digits(c.bizno).length===10)return true;toast('거래처에 사업자번호가 없어서 지시할 수 없어요');return false;};
 function wkAct(v){const [a,id,k,n]=v.split('|');const w=WKS().find(x=>x.id===id);if(!w)return;
-  if(a==='ok'){if(w.miss&&!w.client)return toast('거래처를 먼저 골라 주세요');w.st='todo';toast('승인했어요. 프로그램이 가져가요');}
+  if(a==='ok'){if(w.miss&&!w.client)return toast('거래처를 먼저 골라 주세요');if(!wkBiz(w))return;w.st='todo';toast('승인했어요. 프로그램이 가져가요');}
   else if(a==='drop'){const p=w.st;w.st='drop';w.upd=Date.now();save();render();toast('취소했어요',()=>{w.st=p;save();render();});return;}
   else if(a==='chk'){w.chk=w.chk?0:Date.now();if(w.chk&&['check','stop'].includes(w.st)&&!w.revs.some(v=>revSt(v)==='me'))w.st='done';}
-  else if(a==='again'){w.st='todo';w.bad=false;w.lines=[];w.revs=[];w.chk=0;}
+  else if(a==='again'){if(!wkBiz(w))return;w.id=uid();/* 프로그램은 같은 번호를 두 번 하지 않음 */w.st='todo';w.bad=false;w.lines=[];w.revs=[];w.chk=0;}
   else if(a==='pick'){const r=w.revs.find(x=>x.id===k);if(!r)return;r.final=r.final===+n?null:+n;wkSettle(w);}
   w.upd=Date.now();save();render();}
 function wkForm(){$('#mbox').classList.remove('mbw','mbx');$('#mbox').innerHTML=`<h3>업무 지시·기록</h3><select id="wkC" class="sel" style="width:100%" aria-label="거래처">${copt(ui.wkc||'')}</select>
   <div style="display:flex;gap:8px"><select id="wkK" class="sel" style="flex:1" aria-label="업무">${Object.entries(WK).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input id="wkP" type="month" style="flex:1" aria-label="귀속월" value="${pgAdd(pgNow(),-1)}"></div>
-  <input id="wkT" placeholder="기타 업무 제목" aria-label="기타 업무 제목"><input id="wkM" placeholder="메모" aria-label="메모">
+  <label class="note" for="wkD">급여 지급일 (비우면 업체 규칙, 없으면 월말일)</label><input id="wkD" type="date"><input id="wkT" placeholder="기타 업무 제목" aria-label="기타 업무 제목"><input id="wkM" placeholder="메모" aria-label="메모">
   <div style="display:flex;gap:8px"><button class="btn g" data-a="wkDone" style="flex:1;justify-content:center">이미 한 일로 기록</button><button class="btn" data-a="wkAdd" style="flex:1;justify-content:center">프로그램에 지시</button></div><button class="btn g" data-a="modalClose" style="justify-content:center">닫기</button>`;$('#modal').classList.add('on');}
-function wkAdd(done){const c=$('#wkC').value||null,k=$('#wkK').value,p=$('#wkP').value,t=$('#wkT').value.trim();if(k==='other'&&!t)return toast('제목을 적어 주세요');if(!done&&k==='other')return toast('기타 업무는 기록만 할 수 있어요');if(!done&&!c)return toast('거래처를 골라 주세요');
-  wkNew({work:k,client:c,per:k==='payroll'||k==='other'?p:p.slice(0,4),title:k==='other'?t:'',memo:$('#wkM').value.trim(),st:done?'done':'todo',chk:done?Date.now():0});$('#modal').classList.remove('on');save();render();toast(done?'기록했어요':'지시했어요');}
+function wkAdd(done){const c=$('#wkC').value||null,k=$('#wkK').value,p=$('#wkP').value,t=$('#wkT').value.trim();if(k==='other'&&!t)return toast('제목을 적어 주세요');if(!done&&k==='other')return toast('기타 업무는 기록만 할 수 있어요');if(!done&&!c)return toast('거래처를 골라 주세요');if(!done&&!wkBiz({client:c,work:k}))return;const pd=digits($('#wkD').value);
+  wkNew({...(k==='payroll'&&pd?{paydate:pd}:{}),work:k,client:c,per:k==='payroll'||k==='other'?p:p.slice(0,4),title:k==='other'?t:'',memo:$('#wkM').value.trim(),st:done?'done':'todo',chk:done?Date.now():0});$('#modal').classList.remove('on');save();render();toast(done?'기록했어요':'지시했어요');}
 function wkCard(w,mini){const R=w.revs,[n,cls]=WS[w.st]||WS.todo,live=w.st!=='drop';
   return `<div class="card wk ${w.chk?'ok':''}"><div class="wkh"><button class="wkc" data-wk="chk|${w.id}" aria-pressed="${!!w.chk}" aria-label="내가 확인함" title="내가 확인함">${w.chk?'☑':'☐'}</button><b>${esc(wkName(w)||'업체 미지정')}</b><span>${esc(wkTitle(w))}</span><span class="chip ${cls}">${n}</span><span class="note wkt">${esc(w.src)} · ${new Date(w.upd).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></div>
   ${w.lines.length?`<div class="wkl">${w.lines.slice(0,mini?2:12).map(esc).join('<br>')}${w.lines.length>(mini?2:12)?`<br><span class="note">외 ${w.lines.length-(mini?2:12)}건</span>`:''}</div>`:''}
