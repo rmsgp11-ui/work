@@ -1767,10 +1767,19 @@ const wdOn=()=>!!(S.wd&&S.wd.id&&!S.wd.off);
 function wdNewId(){const a=crypto.getRandomValues(new Uint8Array(40));return [...a].map(x=>'abcdefghijklmnopqrstuvwxyz012345'[x%32]).join('');}
 /* 제목 속 비밀번호·주민번호 모양과 금액은 가림 */
 const wdTxt=(t,V,n)=>safeTxt(t,V).replace(/\d[\d,.]*\s*(천|만|억|백만|천만)?\s*원/g,'(금액)').replace(/\s+/g,' ').trim().slice(0,n);
+/* 위젯용 신고 목록: 원천세와 같은 달 지급명세서·근로내용확인을 기한별로. 소득 종류가 아직 없는 업체는 지난달 종류로 봄 */
+function wdFil(pm,V){const y=+pm.slice(0,4),m=+pm.slice(5,7),W=whList(y,m),nx=pgAdd(pm,1),e15=nextBiz(nx+'-15'),eL=nextBiz(`${nx}-${lastDay(+nx.slice(0,4),+nx.slice(5,7))}`),pv=S.rpt.wh[pgAdd(pm,-1)]||{},any=r=>WF.some(([f])=>r[f]);
+  const A=W.cs.concat(W.hf).map(({c,r})=>{const k=any(r)||r.st==='완료'?r:whRow(pv[c.id]||{});return {c,r,day:!!k.일용,biz:!!(k.사업||k.기타)||(!any(k)&&c.wh==='사업소득'),pay:whG(c.id,pm,{급여:k.급여})};});
+  const mk=(n,f,d,L,ok)=>{const u=L.filter(x=>!ok(x));return {n,f,d,l:u.length,t:L.length,c:u.slice(0,12).map(x=>wdTxt(x.c.name,V,30))};};
+  return [mk('원천세','원천세',W.due,W.cs,x=>x.r.st==='완료'),mk('근로내용확인','근로내용확인신고서',e15,A.filter(x=>x.day),x=>x.r.kdDate),mk('일용 지급명세','일용직 지급명세서',eL,A.filter(x=>x.day),x=>x.r.ganD),
+    mk('간이 사업소득','사업소득 간이지급명세서',eL,A.filter(x=>x.biz),x=>x.r.ganS),mk('간이 근로소득','근로소득 간이지급명세서',eL,A.filter(x=>x.pay),x=>x.r.ganG)].filter(x=>x.l);}
+function wdDl(V){const t=todayStr(),lim=addDays(t,-7),nm={vat:'부가세',ye:'연말정산',pit:'소득세',cit:'법인세'};
+  let L=[-2,-1].flatMap(n=>wdFil(pgAdd(pgNow(),n),V)).filter(x=>x.d>=lim);if(!L.some(x=>x.d>=t))L=L.concat(wdFil(pgNow(),V));
+  const o=homeRep().filter(r=>nm[r.k]&&r.done<r.tot&&r.due>=t).slice(0,2).map(r=>({n:nm[r.k],f:nm[r.k],d:r.due,l:r.tot-r.done,t:r.tot,c:[],o:1}));
+  return L.concat(o).map((x,i)=>[x,i]).sort((a,b)=>a[0].d<b[0].d?-1:a[0].d>b[0].d?1:a[1]-b[1]).map(x=>x[0]).slice(0,14);}
 function wdData(){const V=secVals(),lim=addDays(todayStr(),7),L=S.tasks.filter(x=>openT(x)&&x.due&&x.due<=lim).sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.pri-b.pri||(a.created-b.created));
-  const nm={wh:'원천세',vat:'부가세',ye:'연말정산',pit:'소득세',cit:'법인세'};
   return {v:1,tasks:L.slice(0,40).map(x=>({i:x.id,t:wdTxt(x.title,V,60),c:wdTxt(cname(x.client),V,30),d:x.due})),more:Math.max(0,L.length-40),
-    dl:homeRep().filter(r=>r.done<r.tot&&r.due>=todayStr()).slice(0,4).map(r=>({n:nm[r.k],d:r.due,l:r.tot-r.done})),un:S.clients.filter(c=>payOn(c)&&unpaidList(c.id).length).length,ack:(S.wd.ack||[]).slice(-60)};}
+    dl:wdDl(V),ack:(S.wd.ack||[]).slice(-60)};}
 function wdPush(){if(!F||!user||!synced||!wdOn())return;clearTimeout(wdT);wdT=setTimeout(()=>{let d;try{d=JSON.stringify(wdData());}catch(e){return;}if(d===wdLast)return;
   F.FS.setDoc(wdRef(),{data:d,at:Date.now()}).then(()=>{wdLast=d;wdErr('');}).catch(e=>wdErr(e&&e.code||'오류'));},1200);}
 function wdErr(c){const t=c?'위젯에 내보내지 못했어요 ('+c+')':'';if(ui.wdE===t)return;ui.wdE=t;if(ui.tab==='link'&&!ui.drawer)render();}
@@ -1791,7 +1800,7 @@ function wdClean(){const Q=ui.wdQ||[];if(!wdOn()||S.syncAt!==S.updated)return;Q.
 function wdStop(){if(wdUn)wdUn();wdUn=null;ui.wdQ=[];wdLast='';}
 function wdSet(on){if(on){S.wd=S.wd||{id:wdNewId(),ack:[]};S.wd.off=false;save();wdWatch();wdPush();toast('위젯으로 할 일을 내보내요');}
   else{clearTimeout(wdT);const ref=F&&user?wdRef():null;wdStop();S.wd.off=true;save();if(ref)F.FS.deleteDoc(ref).then(()=>toast('위젯 자료를 지웠어요')).catch(()=>toast('위젯 자료를 지우지 못했어요'));}render();}
-function wdCard(){const on=wdOn();return `<div class="card lkc"><h2>아이폰 위젯 <span class="chip ${on&&!ui.wdE?'grn':'amb'}">${on?ui.wdE?'내보내기 안 됨':'켜짐':'꺼짐'}</span></h2><p class="note">일주일 안 할 일의 제목, 업체명, 날짜와 신고 마감일, 미수 업체 수만 내보내요. 주민번호, 비밀번호, 금액은 빼요. 위젯용 주소를 아는 사람은 볼 수 있어요.</p>${ui.wdE?`<p class="note" style="color:var(--red)">${esc(ui.wdE)}</p>`:''}<div class="lkb"><button class="btn ${on?'g ':''}s" data-a="${on?'wdOff':'wdOn'}">${on?'끄고 위젯 자료 지우기':'위젯 켜기'}</button></div></div>`;}
+function wdCard(){const on=wdOn();return `<div class="card lkc"><h2>아이폰 위젯 <span class="chip ${on&&!ui.wdE?'grn':'amb'}">${on?ui.wdE?'내보내기 안 됨':'켜짐':'꺼짐'}</span></h2><p class="note">일주일 안 할 일의 제목, 업체명, 날짜와 신고별 마감일, 남은 업체를 내보내요. 주민번호, 비밀번호, 금액은 빼요. 위젯용 주소를 아는 사람은 볼 수 있어요.</p>${ui.wdE?`<p class="note" style="color:var(--red)">${esc(ui.wdE)}</p>`:''}<div class="lkb"><button class="btn ${on?'g ':''}s" data-a="${on?'wdOff':'wdOn'}">${on?'끄고 위젯 자료 지우기':'위젯 켜기'}</button></div></div>`;}
 window.__wd={data:()=>wdData(),apply:a=>{S.wd=S.wd||{id:wdNewId(),ack:[]};const r=wdApply(a);save();render();return r;},on:()=>wdSet(true),state:()=>({on:wdOn(),err:ui.wdE||'',sent:!!wdLast,wait:(ui.wdQ||[]).length})};
 /* Claude가 받아서 넣을 때도 같은 형식 사용 */
 window.__link={apply:(d,from)=>{const r=linkCheck(d,from==='gpt'?'gpt':'program'),a=linkApply(r,from);save();if(!ui.drawer)render();return {...a,skip:r.skip};},out:linkOut,sync:()=>linkSync(),reviews:wkReviews,report:wkReport,queue:wkQueue,ack:wkAck,order:d=>{const x=orderIn(d);save();render();return x;},opinion:d=>{const x=opinionIn(d);save();render();return x;},state:()=>({...linkSt,trait:TRAIT?TRAIT.d.items.length:0}),text:gptText};
@@ -2111,6 +2120,9 @@ function repSide(kind){
 const rvSeg=()=>`<div class="seg" style="display:inline-flex;gap:6px;margin-left:8px"><button class="btn ${ui.rv!=='grid'?'':'g'} s" data-rv="tbl">현황표</button><button class="btn ${ui.rv==='grid'?'':'g'} s" data-rv="grid">한 해 한눈에</button></div>`;
 function whTarget(c,y,m){const [y2,m2]=m===12?[y+1,1]:[y,m+1];return rawEvents(y2,m2).find(e=>e.t==='wh'&&e.ids.includes(c.id));}
 function rpProg(done,total,extra=''){const p=total?Math.round(done/total*100):0;return `<div class="rpsum card"><div class="rpn"><b>${done}</b><span>/ ${total} 완료</span></div><div class="rpbar"><i style="width:${p}%"></i></div><div class="rpx">${total-done?`<span class="chip amb">남은 곳 ${total-done}</span>`:'<span class="chip grn">모두 완료 👍</span>'}${extra}</div></div>`;}
+/* 근로소득 간이지급명세서: 2026년 하반기분은 12월 귀속에서 한 번에, 2027년부터 매월 */
+const g27On=ym=>ym>='2026-12';
+const whG=(cid,ym,r)=>ym>='2027-01'?!!r.급여:ym==='2026-12'&&(!!r.급여||['07','08','09','10','11'].some(m=>((S.rpt.wh['2026-'+m]||{})[cid]||{}).급여));
 function whRow(r){r=Object.assign({},r);
   if(r.gan&&!r.ganD&&!r.ganS){if(r.일용)r.ganD=r.gan;if(r.사업||r.기타||!r.일용)r.ganS=r.gan;}
   if(!r.kdDate&&r.memo){const m=r.memo.match(/(\d{4}[.\-]\d{1,2}[.\-]\d{1,2}).{0,4}근로내용확인[^/]*?(공단|FAX|팩스)?/i);if(m){r.kdDate=m[1];if(m[2])r.kdWay=/공단/.test(m[2])?'공단':'FAX';}}
@@ -2128,21 +2140,21 @@ function vRepWh(){
     ${h?`<td class="hy" colspan="2" title="반기 신고 업체 — 진행·전달은 6월·12월 귀속에 표시돼요">반기</td>`:`<td><button class="st ${ok?'d':past?'l':''}" data-rpt="${k}|st">${ok?'✓ 완료':past?'미완료':'진행 전'}</button></td>
     <td><button class="ox ${r.전달?'on':''}" data-rpt="${k}|전달" title="납부서·신고서 전달">${r.전달?'○':''}</button></td>`}
     <td class="kinds">${WF.map(([f,n])=>`<button class="kp ${r[f]?'on':''}" data-rpt="${k}|${f}">${n}</button>`).join('')}</td>
-    ${y>=2027?`<td><input class="ri dt ${r.급여?'':'off'}" data-rpi="${k}|ganG" value="${esc(r.ganG||'')}" placeholder="${r.급여?'제출일':'·'}"></td>`:''}
+    ${g27On(ym)?`<td><input class="ri dt ${whG(c.id,ym,r)?'':'off'}" data-rpi="${k}|ganG" value="${esc(r.ganG||'')}" placeholder="${whG(c.id,ym,r)?'제출일':'·'}"></td>`:''}
     <td><input class="ri dt ${r.일용?'':'off'}" data-rpi="${k}|ganD" value="${esc(r.ganD||'')}" placeholder="${r.일용?'제출일':'·'}"></td>
     <td><input class="ri dt ${r.사업||r.기타?'':'off'}" data-rpi="${k}|ganS" value="${esc(r.ganS||'')}" placeholder="${r.사업||r.기타?'제출일':'·'}"></td>
     <td class="kd"><input class="ri dt ${r.일용?'':'off'}" data-rpi="${k}|kdDate" value="${esc(r.kdDate||'')}" placeholder="${r.일용?'전송일':'·'}"><span class="seg2">${['공단','FAX'].map(w=>`<button class="kp ${r.kdWay===w?'on':''}" data-rkw="${k}|${w}">${w}</button>`).join('')}</span></td>
     <td class="memo"><input class="ri wide" data-rpi="${k}|memo" value="${esc(r.memo||'')}" placeholder="메모"></td></tr>`};
   const wq=(ui.wq||'').replace(/\s/g,'').toLowerCase(),wf=x=>!wq||x.c.name.replace(/\s/g,'').toLowerCase().includes(wq),hv=hf.filter(wf),vis=cs.filter(x=>!wq||x.c.name.replace(/\s/g,'').toLowerCase().includes(wq));
   if(ui.whYm!==ym){ui.whYm=ym;ui.whS=new Set();}
-  const todo=vis.filter(x=>x.r.st!=='완료'),dn=vis.filter(x=>x.r.st==='완료'),nc=y>=2027?9:8,nSel=whSel().size;
+  const todo=vis.filter(x=>x.r.st!=='완료'),dn=vis.filter(x=>x.r.st==='완료'),nc=g27On(ym)?9:8,nSel=whSel().size;
   return `<div class="whv">${rpProg(done,cs.length)}
   <div class="whbar"><input class="whq" data-in="wq" value="${esc(ui.wq||'')}" placeholder="거래처 검색" aria-label="거래처 검색">
     <span class="whn">${nSel?`${nSel}곳 선택`:'작성할 거래처를 체크하세요'}</span>
     <button class="btn g s" data-a="whAsk" ${nSel?'':'disabled'} title="체크한 업체에 급여자료를 카톡으로 요청해요">업체 요청</button>
     <button class="btn s" data-a="whRun" ${nSel?'':'disabled'}>급여신고 작성${nSel?` ${nSel}곳`:''}</button>
     <button class="btn g s" data-a="whSend" ${nSel?'':'disabled'} title="작성(마감)이 끝난 업체를 홈택스로 전송해요">신고서 전송</button></div>
-  <div class="card rtab"><div class="rscroll"><table class="rt xt"><thead><tr><th class="nm"><input type="checkbox" class="whck" data-whall="1" ${todo.concat(hv).filter(x=>!whPend(x.c.id,ym)).length&&todo.concat(hv).filter(x=>!whPend(x.c.id,ym)).every(x=>whSel().has(x.c.id))?'checked':''} aria-label="할 것 전체 선택" title="할 것 전체 선택">거래처</th><th>진행</th><th>전달</th><th>소득 종류</th>${y>=2027?'<th>간이 (근로)</th>':''}<th>간이 (일용)</th><th>간이 (사업·기타)</th><th>근로내용확인신고</th><th class="memo">참고사항</th></tr></thead><tbody>
+  <div class="card rtab"><div class="rscroll"><table class="rt xt"><thead><tr><th class="nm"><input type="checkbox" class="whck" data-whall="1" ${todo.concat(hv).filter(x=>!whPend(x.c.id,ym)).length&&todo.concat(hv).filter(x=>!whPend(x.c.id,ym)).every(x=>whSel().has(x.c.id))?'checked':''} aria-label="할 것 전체 선택" title="할 것 전체 선택">거래처</th><th>진행</th><th>전달</th><th>소득 종류</th>${g27On(ym)?`<th>간이 (근로${ym==='2026-12'?' 하반기':''})</th>`:''}<th>간이 (일용)</th><th>간이 (사업·기타)</th><th>근로내용확인신고</th><th class="memo">참고사항</th></tr></thead><tbody>
   ${todo.length?`<tr class="grp"><td colspan="${nc}">할 것 ${todo.length}</td></tr>${todo.map(row).join('')}`:''}
   ${hv.length?`<tr class="grp"><td colspan="${nc}">반기 신고 업체 ${hv.length} <span class="grs">이번 달은 급여대장·소득만 작성</span></td></tr>${hv.map(row).join('')}`:''}
   ${dn.length?`<tr class="grp"><td colspan="${nc}">완료 ${dn.length}</td></tr>${dn.map(row).join('')}`:''}
@@ -2167,13 +2179,13 @@ function whSend(){const ym=ui.whYm,y=+ym.slice(0,4),m=+ym.slice(5,7),{cs}=whList
 function whRun(){const ids=[...whSel()];if(!ids.length)return;wkMany(ids,{work:'filing',per:ui.whYm,st:'todo'});whSel().clear();save();render();linkSync();}
 
 function ganList(y,m){const L=whList(y,m),ym=L.ym,due=nextBiz(`${m===12?y+1:y}-${pad(m===12?1:m+1)}-${lastDay(m===12?y+1:y,m===12?1:m+1)}`),past=due<todayStr();
-  const need=(c,r)=>{const st=!!(r.일용||r.사업||r.기타||(y>=2027&&r.급여));const n={D:!!r.일용,S:!!(r.사업||r.기타),G:y>=2027&&!!r.급여};if(!st&&!(S.rpt.wh[ym]||{})[c.id]&&c.wh==='사업소득')n.S=true;return n;};
+  const need=(c,r)=>{const st=!!(r.일용||r.사업||r.기타||whG(c.id,ym,r));const n={D:!!r.일용,S:!!(r.사업||r.기타),G:whG(c.id,ym,r)};if(!st&&!(S.rpt.wh[ym]||{})[c.id]&&c.wh==='사업소득')n.S=true;return n;};
   const cs=L.cs.map(x=>({...x,n:need(x.c,x.r)})).filter(x=>x.n.D||x.n.S||x.n.G).map(x=>({...x,ok:(!x.n.D||x.r.ganD)&&(!x.n.S||x.r.ganS)&&(!x.n.G||x.r.ganG)}))
     .sort((a,b)=>(a.ok-b.ok)||sortKey(a.c).localeCompare(sortKey(b.c),'ko'));
   return {ym,due,past,cs,done:cs.filter(x=>x.ok).length};}
 function vRepGan(){
   const def=pgAdd(pgNow(),-1),ym0=ui.rwm||def,y=+ym0.slice(0,4),m=+ym0.slice(5,7);
-  const {ym,due,past,cs,done}=ganList(y,m),g27=y>=2027;
+  const {ym,due,past,cs,done}=ganList(y,m),g27=g27On(ym);
   const cell=(k,f,on,ph)=>on?`<input class="ri dt" data-rpi="${k}|${f}" value="" placeholder="${ph}">`:'<span class="sub">·</span>';
   const row=({c,r,n,ok})=>{const k=`wh|${ym}|${c.id}`;const inp=(f,on)=>on?`<input class="ri dt" data-rpi="${k}|${f}" value="${esc(r[f]||'')}" placeholder="제출일">`:'<span class="sub">·</span>';
     return `<tr class="${ok?'ok':''}"><td class="nm" data-client="${c.id}"><b>${esc(c.name)}</b><span>${[n.G&&'근로',n.D&&'일용',n.S&&'사업·기타'].filter(Boolean).join(' · ')}</span></td>
@@ -2183,11 +2195,11 @@ function vRepGan(){
   const todo=cs.filter(x=>!x.ok),dn=cs.filter(x=>x.ok),nc=g27?6:5;
   return `<div class="rtitle"><b>${y}년 ${m}월 귀속 간이지급명세서</b><span class="note">제출기한 <b style="color:${past&&todo.length?'var(--red)':'inherit'}">${md(due)}</b></span></div>
   ${rpProg(done,cs.length)}
-  <div class="card rtab"><div class="rscroll"><table class="rt xt"><thead><tr><th class="nm">거래처</th><th>상태</th>${g27?'<th>간이 (근로)</th>':''}<th>간이 (일용)</th><th>간이 (사업·기타)</th><th class="memo">참고사항</th></tr></thead><tbody>
+  <div class="card rtab"><div class="rscroll"><table class="rt xt"><thead><tr><th class="nm">거래처</th><th>상태</th>${g27?`<th>간이 (근로${ym==='2026-12'?' 하반기':''})</th>`:''}<th>간이 (일용)</th><th>간이 (사업·기타)</th><th class="memo">참고사항</th></tr></thead><tbody>
   ${todo.length?`<tr class="grp"><td colspan="${nc}">제출할 것 ${todo.length}</td></tr>${todo.map(row).join('')}`:''}
   ${dn.length?`<tr class="grp"><td colspan="${nc}">제출 완료 ${dn.length}</td></tr>${dn.map(row).join('')}`:''}
   ${cs.length?'':`<tr><td colspan="${nc}" class="empty">이 달 간이지급명세서 대상이 없어요</td></tr>`}</tbody></table></div></div>
-  <p class="note" style="margin-top:8px">원천세 현황표와 같은 칸이라 어느 쪽에서 날짜를 넣어도 같이 바뀌어요. ${g27?'2027년부터 근로소득도 매월 제출이에요.':'2026년은 일용·사업(기타) 매월 제출, 근로는 반기(1월·7월)예요.'} 빈 칸을 두 번 누르면 오늘 날짜가 들어가요.</p>`;
+  <p class="note" style="margin-top:8px">원천세 현황표와 같은 칸이라 어느 쪽에서 날짜를 넣어도 같이 바뀌어요. ${ym==='2026-12'?'근로소득은 2026년 하반기(7~12월)분을 이번에 한 번에 내요.':g27?'2027년부터 근로소득도 매월 제출이에요.':'2026년은 일용·사업(기타) 매월 제출, 근로는 반기(1월·7월)예요.'} 빈 칸을 두 번 누르면 오늘 날짜가 들어가요.</p>`;
 }
 const VSTEP=[['수집','수집'],['카드작업','카드'],['작성','작성'],['전달','전달'],['전송','전송'],['부속','부속']];
 function vatList(Y,pk){const pd=VP.find(x=>x[0]===pk),key=`${Y}-${pk}`,D=S.rpt.vat[key]||{};
