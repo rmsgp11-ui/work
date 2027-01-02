@@ -736,7 +736,7 @@ function setSync(t,err){['#msync','#dsync'].forEach(q=>{const el=$(q);if(el){el.
 function push(){
   if(!F||!user) return; clearTimeout(pushT); setSync('저장 중…');
   pushT=setTimeout(()=>{lastPushed=Math.max(lastPushed,S.updated||0);F.FS.setDoc(F.FS.doc(F.db,'work',user.uid),{data:JSON.stringify(S),updated:S.updated||Date.now()})
-    .then(()=>{S.syncAt=S.updated;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setSync('☁️ 저장됨');bakDaily();}).catch(e=>setSync('저장 안 됨 ('+(e&&e.code||'오류')+')',true));},600);
+    .then(()=>{S.syncAt=S.updated;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}setSync('☁️ 저장됨');bakDaily();wdPush();wdClean();}).catch(e=>setSync('저장 안 됨 ('+(e&&e.code||'오류')+')',true));},600);
 }
 /* 백업: 다른 기기 자료로 바꾸기 전 이 기기 자료를 보관(IndexedDB 15개) + 하루 한 번 클라우드에 사본(work/{uid}/files/bak_날짜) */
 async function bakLocal(reason,data){try{const L=(await kvGet('bak'))||[];L.unshift({at:Date.now(),reason,data});await kvSet('bak',L.slice(0,15));}catch(e){}}
@@ -762,7 +762,7 @@ async function boot(){
     const [A,AU,FS]=await Promise.all([import(FV+'firebase-app.js'),import(FV+'firebase-auth.js'),import(FV+'firebase-firestore.js')]);
     const app=A.initializeApp(FB_CONFIG); F={AU,FS,auth:AU.getAuth(app),db:FS.getFirestore(app)};
     AU.onAuthStateChanged(F.auth,u=>{
-      if(unsub){unsub();unsub=null;} user=u; renderAcct();
+      if(unsub){unsub();unsub=null;} wdStop();user=u; renderAcct();
       if(!u){
         if(INAPP){gate('카카오톡 안에서는 Google 로그인이 안 돼요.<br><b>Safari/Chrome</b>에서 열어 주세요.','<button class="btn" data-a="extopen">Safari / Chrome으로 열기</button>');return;}
         gate('PC와 휴대폰에서 같은 내용을 보려면<br>Google 계정으로 로그인해 주세요.','<button class="btn" data-a="login">Google로 로그인</button>');return;}
@@ -778,7 +778,7 @@ async function boot(){
         const take=cu>lu||(cu<lu&&cu>ls);
         if(take){if(lu>ls)bakLocal(cu<lu?'충돌 — 클라우드 자료로 바꾸기 전':'바꾸기 전',JSON.stringify(S));try{S=migrate(JSON.parse(d.data));S.syncAt=cu;localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} if(first)ui._rr=null; if(!ui.drawer)render();}
         else if(cu<lu) push();
-        setSync('☁️ 저장됨');payDbAuto();arDispatch();linkAuto();
+        setSync('☁️ 저장됨');payDbAuto();arDispatch();linkAuto();wdWatch();wdTake();wdPush();
       },e=>setSync(e&&e.code==='permission-denied'?'권한 없음 — 규칙 확인':'연결 끊김',true));
     });
   }catch(e){synced=true;gate('연결이 안 됐어요. 인터넷을 확인하고 새로고침해 주세요.','<button class="btn" onclick="location.reload()">새로고침</button>');}
@@ -1749,7 +1749,7 @@ function linkCard(){const on=linkSt.st==='on',pc=isPC()&&!!window.showDirectoryP
     <div class="lkb">${pc?(on?`<button class="btn g s" data-a="linkNow">지금 주고받기</button><button class="btn g s" data-a="linkPick">폴더 바꾸기</button>${linkSt.at?`<span class="note">마지막 ${new Date(linkSt.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}</span>`:''}`:linkSt.st==='perm'?'<button class="btn s" data-a="linkNow">폴더 다시 허용</button><span class="note">창이 뜨면 <b>방문할 때마다 허용</b>을 고르세요. 그러면 다시 묻지 않아요.</span>':'<button class="btn s" data-a="linkPick">연동 폴더 고르기</button><span class="note">업체 자동화 › 업무웹앱연동</span>'):''}</div></div>`;}
 function vLink(){if(!TRAIT&&!ui._tr){ui._tr=1;traitLoad().then(t=>{if(t&&ui.tab==='link'&&!ui.drawer)render();});}
   const job=ui.gj||'pay',c=cl(ui.gc),k=job==='gl'?'gl':'pay',need=job==='pay'||job==='gl';
-  return head('연동')+`<div class="lkw">${linkCard()}
+  return head('연동')+`<div class="lkw">${linkCard()}${wdCard()}
   ${HT_ON?`<div class="card lkc"><h2>홈택스 로그인</h2><p class="note">PC의 자동화 프로그램이 세무대리인 계정으로 로그인해요.${S.clients.some(c=>c.htInv)?` ${S.clients.filter(c=>c.htInv).map(c=>esc(c.name)).join(', ')}만 세금계산서를 발행할 때 업체 계정을 써요.`:''}</p><div class="lkb"><button class="btn s" data-a="htAgent">세무대리인으로 로그인</button>${S.clients.filter(c=>c.htInv).map(c=>`<button class="btn g s" data-s="login|${c.id}">${esc(c.name)} 계산서 발행용</button>`).join('')}</div></div>`:''}
   <div class="card lkc"><h2>GPT에 맡기기</h2><div class="seg lkb">${Object.entries(GJ).map(([j,n])=>`<button class="btn s ${j===job?'':'g'}" data-gj="${j}" aria-pressed="${j===job}">${n}</button>`).join('')}</div>
     <div class="lkb"><select class="sel" data-gsel="gc" aria-label="거래처"><option value="">${job==='todo'?'전체 거래처':'거래처 고르기'}</option>${liveC().sort((a,b)=>sortKey(a).localeCompare(sortKey(b),'ko')).map(x=>`<option value="${x.id}" ${x.id===ui.gc?'selected':''}>${esc(x.name)}${x.type==='개인'?' (개인)':''}</option>`).join('')}</select>
@@ -1758,6 +1758,41 @@ function vLink(){if(!TRAIT&&!ui._tr){ui._tr=1;traitLoad().then(t=>{if(t&&ui.tab=
     <div class="lkb"><button class="btn" data-a="gptCopy">GPT에 줄 내용 복사</button><a class="btn g" href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT 열기</a></div>
     <p class="note">주민번호, 비밀번호, 계좌번호 모양의 글자는 가려요. 직원 이름과 금액은 남으니 복사한 내용을 한 번 봐 주세요.</p></div>
   <div class="card lkc"><h2>GPT 답 넣기</h2><textarea class="lkta" id="gpIn" data-gin="1" placeholder="GPT 답을 통째로 붙여넣으세요" aria-label="GPT 답">${esc(ui.gin||'')}</textarea><div class="lkb"><button class="btn" data-a="gptRead">할 일·기록 뽑기</button></div></div></div>`;}
+/* ---------- 아이폰 위젯 ----------
+   위젯은 로그인을 못 하므로 본자료(work/{uid})를 직접 읽거나 쓰지 않는다.
+   앱이 widget/{임의 주소}에 할 일 제목·업체명·날짜만 내보내고, 위젯은 acts에 '완료/날짜' 표시만 남긴다. 앱이 그것을 본자료에 합친다. */
+let wdLast='',wdUn=null,wdT=null;
+const wdRef=()=>F.FS.doc(F.db,'widget',S.wd.id);
+const wdOn=()=>!!(S.wd&&S.wd.id&&!S.wd.off);
+function wdNewId(){const a=crypto.getRandomValues(new Uint8Array(40));return [...a].map(x=>'abcdefghijklmnopqrstuvwxyz012345'[x%32]).join('');}
+/* 제목 속 비밀번호·주민번호 모양과 금액은 가림 */
+const wdTxt=(t,V,n)=>safeTxt(t,V).replace(/\d[\d,.]*\s*(천|만|억|백만|천만)?\s*원/g,'(금액)').replace(/\s+/g,' ').trim().slice(0,n);
+function wdData(){const V=secVals(),lim=addDays(todayStr(),7),L=S.tasks.filter(x=>openT(x)&&x.due&&x.due<=lim).sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.pri-b.pri||(a.created-b.created));
+  const nm={wh:'원천세',vat:'부가세',ye:'연말정산',pit:'소득세',cit:'법인세'};
+  return {v:1,tasks:L.slice(0,40).map(x=>({i:x.id,t:wdTxt(x.title,V,60),c:wdTxt(cname(x.client),V,30),d:x.due})),more:Math.max(0,L.length-40),
+    dl:homeRep().filter(r=>r.done<r.tot&&r.due>=todayStr()).slice(0,4).map(r=>({n:nm[r.k],d:r.due,l:r.tot-r.done})),un:S.clients.filter(c=>payOn(c)&&unpaidList(c.id).length).length,ack:(S.wd.ack||[]).slice(-60)};}
+function wdPush(){if(!F||!user||!synced||!wdOn())return;clearTimeout(wdT);wdT=setTimeout(()=>{let d;try{d=JSON.stringify(wdData());}catch(e){return;}if(d===wdLast)return;
+  F.FS.setDoc(wdRef(),{data:d,at:Date.now()}).then(()=>{wdLast=d;wdErr('');}).catch(e=>wdErr(e&&e.code||'오류'));},1200);}
+function wdErr(c){const t=c?'위젯에 내보내지 못했어요 ('+c+')':'';if(ui.wdE===t)return;ui.wdE=t;if(ui.tab==='link'&&!ui.drawer)render();}
+/* 위젯에서 누른 것 합치기: 한 번 합친 번호(ack)는 다시 하지 않음 */
+function wdApply(acts){const ack=S.wd.ack=S.wd.ack||[];let n=0,ch=false;
+  acts.slice().sort((a,b)=>a.at-b.at).forEach(a=>{if(ack.includes(a.id))return;ack.push(a.id);ch=true;const x=S.tasks.find(t=>t.id===a.i);if(!x)return;
+    if(a.st==='done'&&openT(x)){x._pst=x.status;setStatus(x,'done');n++;}
+    else if(a.st==='todo'&&!openT(x)){setStatus(x,x._pst||'todo');n++;}
+    if(a.st==='todo'&&/^\d{4}-\d{2}-\d{2}$/.test(a.due||'')&&!isNaN(new Date(a.due+'T00:00'))&&x.due!==a.due){x.due=a.due;n++;}});
+  if(ack.length>200)S.wd.ack=ack.slice(-200);return {n,ch};}
+function wdWatch(){if(wdUn||!wdOn()||!F||!user)return;
+  wdUn=F.FS.onSnapshot(F.FS.collection(F.db,'widget',S.wd.id,'acts'),q=>{ui.wdQ=q.docs.map(d=>({id:d.id,...d.data()}));wdTake();},()=>{wdUn=null;});}
+function wdTake(){const Q=ui.wdQ||[];if(!synced||!wdOn()||!Q.length)return;const r=wdApply(Q);
+  if(r.ch){save();if(!ui.drawer)render();if(r.n)toast(`위젯에서 처리한 할 일 ${r.n}건을 반영했어요`);}
+  else wdClean();}
+/* 본자료 저장이 끝난 뒤에만 표시를 지움 */
+function wdClean(){const Q=ui.wdQ||[];if(!wdOn()||S.syncAt!==S.updated)return;Q.filter(a=>(S.wd.ack||[]).includes(a.id)).forEach(a=>F.FS.deleteDoc(F.FS.doc(F.db,'widget',S.wd.id,'acts',a.id)).catch(()=>{}));}
+function wdStop(){if(wdUn)wdUn();wdUn=null;ui.wdQ=[];wdLast='';}
+function wdSet(on){if(on){S.wd=S.wd||{id:wdNewId(),ack:[]};S.wd.off=false;save();wdWatch();wdPush();toast('위젯으로 할 일을 내보내요');}
+  else{clearTimeout(wdT);const ref=F&&user?wdRef():null;wdStop();S.wd.off=true;save();if(ref)F.FS.deleteDoc(ref).then(()=>toast('위젯 자료를 지웠어요')).catch(()=>toast('위젯 자료를 지우지 못했어요'));}render();}
+function wdCard(){const on=wdOn();return `<div class="card lkc"><h2>아이폰 위젯 <span class="chip ${on&&!ui.wdE?'grn':'amb'}">${on?ui.wdE?'내보내기 안 됨':'켜짐':'꺼짐'}</span></h2><p class="note">일주일 안 할 일의 제목, 업체명, 날짜와 신고 마감일, 미수 업체 수만 내보내요. 주민번호, 비밀번호, 금액은 빼요. 위젯용 주소를 아는 사람은 볼 수 있어요.</p>${ui.wdE?`<p class="note" style="color:var(--red)">${esc(ui.wdE)}</p>`:''}<div class="lkb"><button class="btn ${on?'g ':''}s" data-a="${on?'wdOff':'wdOn'}">${on?'끄고 위젯 자료 지우기':'위젯 켜기'}</button></div></div>`;}
+window.__wd={data:()=>wdData(),apply:a=>{S.wd=S.wd||{id:wdNewId(),ack:[]};const r=wdApply(a);save();render();return r;},on:()=>wdSet(true),state:()=>({on:wdOn(),err:ui.wdE||'',sent:!!wdLast,wait:(ui.wdQ||[]).length})};
 /* Claude가 받아서 넣을 때도 같은 형식 사용 */
 window.__link={apply:(d,from)=>{const r=linkCheck(d,from==='gpt'?'gpt':'program'),a=linkApply(r,from);save();if(!ui.drawer)render();return {...a,skip:r.skip};},out:linkOut,sync:()=>linkSync(),reviews:wkReviews,report:wkReport,queue:wkQueue,ack:wkAck,order:d=>{const x=orderIn(d);save();render();return x;},opinion:d=>{const x=opinionIn(d);save();render();return x;},state:()=>({...linkSt,trait:TRAIT?TRAIT.d.items.length:0}),text:gptText};
 function logCard(l){
@@ -3070,7 +3105,7 @@ document.addEventListener('click',e=>{
     taskDel:()=>{const x=S.tasks.find(t=>t.id===ui.openTask);const i=S.tasks.indexOf(x);S.tasks.splice(i,1);save();closeDrawer();toast('삭제했어요',()=>{S.tasks.splice(i,0,x);save();render();});},
     payTpl:()=>{$('#mbox').classList.remove('mbw','mbx');$('#mbox').innerHTML=`<h3>엑셀 양식 받기</h3><p class="note">CMS·홈택스 파일이 없으면 양식에 적어서 <b>📥 엑셀 올리기</b>로 올리세요. 자동으로 정리돼요.</p><button class="btn g" data-a="xlTplPay" style="justify-content:center">수금 양식 (청구·입금·미수)</button><button class="btn g" data-a="xlTplInv" style="justify-content:center">세금계산서 발행 양식</button><button class="btn" data-a="modalClose" style="justify-content:center">닫기</button>`;$('#modal').classList.add('on');}, xlTplPay:()=>xlTpl('pay'), xlTplInv:()=>xlTpl('inv'), xlTplCl:()=>xlTpl('client'),
     slip5, arCancel:()=>arCancel(el.dataset.id), payDb:()=>payDb(false), payDbPick:()=>payDb(true), repReset, payUp, xmSave, cDelete, xlTpl, xlClientUp, payRep, repXls, repPrint, repY:()=>{},  jobNew:jobForm, jobSave, jobRun:()=>{const r=S.jobs.filter(j=>j.status==='ready');if(!r.length)return;if(!confirm(`올려둔 작업 ${r.length}건을 일괄 수행할까요?`))return;r.forEach(j=>j.status='wait');S.jobReq=Date.now();save();render();toast(`${r.length}건 수행 요청했어요`);},
-    linkPick, linkNow:()=>{linkSt.wrote=0;linkSync(true);}, cmdGo, htAgent:()=>htLogin(''), docAll:()=>docForm(''), docDot:()=>docSave(false), docFull:()=>docSave(true), gptCopy, gptRead, gptApply, wkForm, wkAdd:()=>wkAdd(false), wkDone:()=>wkAdd(true), wkMore:()=>{ui.wkn=(ui.wkn||40)+40;render();},
+    wdOn:()=>wdSet(true), wdOff:()=>wdSet(false), linkPick, linkNow:()=>{linkSt.wrote=0;linkSync(true);}, cmdGo, htAgent:()=>htLogin(''), docAll:()=>docForm(''), docDot:()=>docSave(false), docFull:()=>docSave(true), gptCopy, gptRead, gptApply, wkForm, wkAdd:()=>wkAdd(false), wkDone:()=>wkAdd(true), wkMore:()=>{ui.wkn=(ui.wkn||40)+40;render();},
     live:openLive, logs:()=>{ui.tab='logs';closeDrawer();}
   };
   if(acts[a]) acts[a]();
