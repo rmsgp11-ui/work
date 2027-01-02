@@ -1699,7 +1699,7 @@ async function linkSync(ask){if(!window.showDirectoryPicker||!synced||linkBusy||
       const tf=files.find(([n])=>n===LINK_TRAIT);if(tf){const f=await tf[1].getFile();await traitLoad();if(!TRAIT||TRAIT.at<f.lastModified){const d=JSON.parse((await f.text()).replace(/^\ufeff/,''));if(d&&d.kind==='workapp-trait'&&Array.isArray(d.items)){TRAIT={at:f.lastModified,d};await kvSet('trait',TRAIT);if(F&&user)F.FS.setDoc(fileRef('trait'),{data:JSON.stringify(d),at:f.lastModified,created:Date.now()}).catch(()=>{});}}}
       if(linkSt.wrote!==(S.updated||1)){for(const [f,d] of [[LINK_OUT,linkOut()],['프로그램_할일.json',wkQueue()],['검토목록.json',wkReviews()],['보고.json',wkReport()]])await linkWrite(h,f,JSON.stringify(d,null,1));const dm=docMd(docLines(liveC(),false)).trim();if(linkSt.doc!==dm){await linkWrite(h,'거래처_문서.md',dm);linkSt.doc=dm;}linkSt.wrote=S.updated||1;}
       {const k=wkAck(bad),t=JSON.stringify(k);if(linkSt.ack!==t){await linkWrite(h,'반영확인.json',JSON.stringify({...k,at:new Date().toISOString()},null,1));linkSt.ack=t;}}
-      linkSt.at=Date.now();if(bad.length)linkSt.err=`읽지 못한 파일: ${bad.map(x=>x.file).join(', ')}`;
+      linkSt.at=Date.now();wdBeat();if(bad.length)linkSt.err=`읽지 못한 파일: ${bad.map(x=>x.file).join(', ')}`;
       if(n){toast(`업무 기록 ${n}건이 들어왔어요`);if(!ui.drawer)render();}};
     if(navigator.locks)await navigator.locks.request('workapp-link',{ifAvailable:true},l=>l?job():null);else await job();
   }catch(e){linkSt.err='연동 폴더를 읽거나 쓰지 못했어요 ('+(e&&e.name||'오류')+')';}
@@ -1777,11 +1777,18 @@ function wdDl(V){const t=todayStr(),lim=addDays(t,-7),nm={vat:'부가세',ye:'�
   let L=[-2,-1].flatMap(n=>wdFil(pgAdd(pgNow(),n),V)).filter(x=>x.d>=lim);if(!L.some(x=>x.d>=t))L=L.concat(wdFil(pgNow(),V));
   const o=homeRep().filter(r=>nm[r.k]&&r.done<r.tot&&r.due>=t).slice(0,2).map(r=>({n:nm[r.k],f:nm[r.k],d:r.due,l:r.tot-r.done,t:r.tot,c:[],o:1}));
   return L.concat(o).map((x,i)=>[x,i]).sort((a,b)=>a[0].d<b[0].d?-1:a[0].d>b[0].d?1:a[1]-b[1]).map(x=>x[0]).slice(0,14);}
+/* 위젯용 내 확인 필요: 업체명, 업무, 상태만. 질문 내용과 금액은 내보내지 않음 */
+function wdAsk(V){const L=WKS().filter(w=>['ask','check','stop'].includes(w.st)&&!w.chk||wkSt(w)[2]==='lost').map(w=>{const s=wkSt(w),me=w.revs.some(v=>revSt(v)==='me'),k=wkUnk(w)?0:w.st==='ask'||me?1:s[2]==='pc'?2:3;
+    return {k,u:w.upd,n:wdTxt(wkName(w),V,30),w:wdTxt(wkTitle(w),V,40),s:s[2]!=='check'||k===0?s[0]:me?'답 필요':w.work==='recon'?'차이 확인':'확인 필요'};}).sort((a,b)=>a.k-b.k||b.u-a.u);
+  const d0=new Date(todayStr()+'T00:00').getTime();return {q:L.slice(0,20).map(({n,w,s,k})=>({n,w,s,k})),qn:L.length,run:WKS().filter(w=>['todo','doing','review'].includes(w.st)&&wkSt(w)[2]!=='lost').length,fin:WKS().filter(w=>w.st==='done'&&w.upd>=d0).length,day:todayStr()};}
 function wdData(){const V=secVals(),lim=addDays(todayStr(),7),L=S.tasks.filter(x=>openT(x)&&x.due&&x.due<=lim).sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.pri-b.pri||(a.created-b.created));
   return {v:1,tasks:L.slice(0,40).map(x=>({i:x.id,t:wdTxt(x.title,V,60),c:wdTxt(cname(x.client),V,30),d:x.due})),more:Math.max(0,L.length-40),
-    dl:wdDl(V),ack:(S.wd.ack||[]).slice(-60)};}
+    dl:wdDl(V),...wdAsk(V),ack:(S.wd.ack||[]).slice(-60)};}
 function wdPush(){if(!F||!user||!synced||!wdOn())return;clearTimeout(wdT);wdT=setTimeout(()=>{let d;try{d=JSON.stringify(wdData());}catch(e){return;}if(d===wdLast)return;
-  F.FS.setDoc(wdRef(),{data:d,at:Date.now()}).then(()=>{wdLast=d;wdErr('');}).catch(e=>wdErr(e&&e.code||'오류'));},1200);}
+  F.FS.setDoc(wdRef(),{data:d,at:Date.now()},{merge:true}).then(()=>{wdLast=d;wdErr('');}).catch(e=>wdErr(e&&e.code||'오류'));},1200);}
+/* PC가 연동 폴더를 읽고 있다는 표시. 10분에 한 번만 남김 */
+let wdBt=0;
+function wdBeat(){if(!F||!user||!wdOn()||Date.now()-wdBt<6e5)return;const o=wdBt;wdBt=Date.now();F.FS.setDoc(wdRef(),{pc:wdBt},{merge:true}).then(wdPush).catch(()=>{wdBt=o;});}
 function wdErr(c){const t=c?'위젯에 내보내지 못했어요 ('+c+')':'';if(ui.wdE===t)return;ui.wdE=t;if(ui.tab==='link'&&!ui.drawer)render();}
 /* 위젯에서 누른 것 합치기: 한 번 합친 번호(ack)는 다시 하지 않음 */
 function wdApply(acts){const ack=S.wd.ack=S.wd.ack||[];let n=0,ch=false;
@@ -1797,10 +1804,10 @@ function wdTake(){const Q=ui.wdQ||[];if(!synced||!wdOn()||!Q.length)return;const
   else wdClean();}
 /* 본자료 저장이 끝난 뒤에만 표시를 지움 */
 function wdClean(){const Q=ui.wdQ||[];if(!wdOn()||S.syncAt!==S.updated)return;Q.filter(a=>(S.wd.ack||[]).includes(a.id)).forEach(a=>F.FS.deleteDoc(F.FS.doc(F.db,'widget',S.wd.id,'acts',a.id)).catch(()=>{}));}
-function wdStop(){if(wdUn)wdUn();wdUn=null;ui.wdQ=[];wdLast='';}
+function wdStop(){if(wdUn)wdUn();wdUn=null;ui.wdQ=[];wdLast='';wdBt=0;}
 function wdSet(on){if(on){S.wd=S.wd||{id:wdNewId(),ack:[]};S.wd.off=false;save();wdWatch();wdPush();toast('위젯으로 할 일을 내보내요');}
   else{clearTimeout(wdT);const ref=F&&user?wdRef():null;wdStop();S.wd.off=true;save();if(ref)F.FS.deleteDoc(ref).then(()=>toast('위젯 자료를 지웠어요')).catch(()=>toast('위젯 자료를 지우지 못했어요'));}render();}
-function wdCard(){const on=wdOn();return `<div class="card lkc"><h2>아이폰 위젯 <span class="chip ${on&&!ui.wdE?'grn':'amb'}">${on?ui.wdE?'내보내기 안 됨':'켜짐':'꺼짐'}</span></h2><p class="note">일주일 안 할 일의 제목, 업체명, 날짜와 신고별 마감일, 남은 업체를 내보내요. 주민번호, 비밀번호, 금액은 빼요. 위젯용 주소를 아는 사람은 볼 수 있어요.</p>${ui.wdE?`<p class="note" style="color:var(--red)">${esc(ui.wdE)}</p>`:''}<div class="lkb"><button class="btn ${on?'g ':''}s" data-a="${on?'wdOff':'wdOn'}">${on?'끄고 위젯 자료 지우기':'위젯 켜기'}</button></div></div>`;}
+function wdCard(){const on=wdOn();return `<div class="card lkc"><h2>아이폰 위젯 <span class="chip ${on&&!ui.wdE?'grn':'amb'}">${on?ui.wdE?'내보내기 안 됨':'켜짐':'꺼짐'}</span></h2><p class="note">일주일 안 할 일의 제목, 업체명, 날짜와 신고별 마감일, 남은 업체, 내 확인이 필요한 업무의 이름과 상태를 내보내요. 주민번호, 비밀번호, 금액은 빼요. 위젯용 주소를 아는 사람은 볼 수 있어요.</p>${ui.wdE?`<p class="note" style="color:var(--red)">${esc(ui.wdE)}</p>`:''}<div class="lkb"><button class="btn ${on?'g ':''}s" data-a="${on?'wdOff':'wdOn'}">${on?'끄고 위젯 자료 지우기':'위젯 켜기'}</button></div></div>`;}
 window.__wd={data:()=>wdData(),apply:a=>{S.wd=S.wd||{id:wdNewId(),ack:[]};const r=wdApply(a);save();render();return r;},on:()=>wdSet(true),state:()=>({on:wdOn(),err:ui.wdE||'',sent:!!wdLast,wait:(ui.wdQ||[]).length})};
 /* Claude가 받아서 넣을 때도 같은 형식 사용 */
 window.__link={apply:(d,from)=>{const r=linkCheck(d,from==='gpt'?'gpt':'program'),a=linkApply(r,from);save();if(!ui.drawer)render();return {...a,skip:r.skip};},out:linkOut,sync:()=>linkSync(),reviews:wkReviews,report:wkReport,queue:wkQueue,ack:wkAck,order:d=>{const x=orderIn(d);save();render();return x;},opinion:d=>{const x=opinionIn(d);save();render();return x;},state:()=>({...linkSt,trait:TRAIT?TRAIT.d.items.length:0}),text:gptText};
@@ -3190,9 +3197,10 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!ui.drawe
 /* 단축어로 들어온 글 (#in=) */
 function takeShared(){const h=location.hash;
   if(h.startsWith('#in=')){let t='';try{t=decodeURIComponent(h.slice(4))}catch(e){t=h.slice(4)}history.replaceState(null,'',location.pathname+location.search);return t;}
+  if(h==='#work'){history.replaceState(null,'',location.pathname+location.search);ui.tab='work';return null;}
   if(h==='#paste'){history.replaceState(null,'',location.pathname+location.search);return '';}return null;}
 let pendingIn=takeShared();
-window.addEventListener('hashchange',()=>{const t=takeShared();if(t!==null&&(user||TEST))openIngest(t);});
+window.addEventListener('hashchange',()=>{const w=location.hash==='#work',t=takeShared();if(w&&!ui.drawer)render();if(t!==null&&(user||TEST))openIngest(t);});
 if(TEST){window.__app={get S(){return S},render,importData,openDay,openClient,openTask,events,importSecrets,importAddr};if(pendingIn!==null){const t=pendingIn;pendingIn=null;setTimeout(()=>openIngest(t),100);}}
 render(); boot();
 })();
