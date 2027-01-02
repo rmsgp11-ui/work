@@ -1421,8 +1421,9 @@ function wkReport(){const V=secVals(),T=x=>safeTxt(x,V),d0=new Date(todayStr()+'
 const wkLive=(cid,work,per)=>WKS().find(w=>w.client===cid&&w.work===work&&w.per===per&&(['ask','todo','doing','review'].includes(w.st)||w.st==='check'&&w.hold));
 /* 체크한 업체마다 지시 하나씩. 프로그램이 순서대로 한 곳씩 함 */
 /* 홈택스는 세무대리인 계정으로 로그인. 거래처에 htInv가 켜진 곳만 세금계산서를 발행할 때 업체 계정을 씀 */
+const HT_ON=false; /* 프로그램에서 홈택스 로그인을 다시 켜면 true */
 const wkAg=w=>w.work==='hometax_login'&&w.acct!=='client';
-function htLogin(id,memo){const c=id&&cl(id),own=!!(c&&c.htInv);if(own&&digits(c.bizno).length!==10)return toast('거래처에 사업자번호가 없어서 지시할 수 없어요');const k=own?c.id:null;
+function htLogin(id,memo){if(!HT_ON)return toast('홈택스 로그인은 지금 꺼 두었어요');const c=id&&cl(id),own=!!(c&&c.htInv);if(own&&digits(c.bizno).length!==10)return toast('거래처에 사업자번호가 없어서 지시할 수 없어요');const k=own?c.id:null;
   if(WKS().some(w=>w.work==='hometax_login'&&w.client===k&&['ask','todo','doing'].includes(w.st)))return toast('홈택스 로그인을 이미 지시했어요');
   wkNew({work:'hometax_login',acct:own?'client':'agent',client:k,cn:own?'':'세무대리인 계정',per:'',title:own?'홈택스 로그인 (세금계산서 발행용)':'',memo:memo||'',st:'todo'});save();render();linkSync();toast(own?`${c.name} 계정으로 로그인하라고 지시했어요`:'세무대리인 계정으로 로그인하라고 지시했어요');}
 function wkMany(ids,o){const nb=[],dup=[],b=uid();let n=0;S.clients.filter(c=>ids.includes(c.id)).forEach(c=>{if(digits(c.bizno).length!==10)nb.push(c.name);else if(wkLive(c.id,o.work,o.per))dup.push(c.name);else{wkNew({...o,client:c.id,batch:b});n++;}});
@@ -1469,7 +1470,7 @@ function cmdRead(text){const t=String(text||'').trim(),n=norm(t);if(!n)return nu
   const mth=work==='filing'||work==='payroll',send=/전송|제출/.test(t);return {text:t,work,ids,per:work==='hometax_login'?'':mth?per:yr?yr[1]:per.slice(0,4),submit:work==='slip'&&send,noSend:mth&&send};}
 function cmdHint(){const r=cmdRead(ui.cmd);if(!r)return '업체 이름과 할 일을 적으세요. 달을 안 적으면 지난달로 해요.';
   if(!r.work)return `할 일로 저장해요: <b>${esc(r.text)}</b>`;const nm=r.ids.map(cname);
-  if(r.work==='hometax_login'){const o=/계산서/.test(r.text)&&r.ids.find(i=>cl(i).htInv);return `<b>홈택스 로그인</b> · ${o?`${esc(cname(o))} 계정 (세금계산서 발행용)`:'세무대리인 계정'}`;}
+  if(r.work==='hometax_login'&&!HT_ON)return '홈택스 로그인은 지금 꺼 두었어요';if(r.work==='hometax_login'){const o=/계산서/.test(r.text)&&r.ids.find(i=>cl(i).htInv);return `<b>홈택스 로그인</b> · ${o?`${esc(cname(o))} 계정 (세금계산서 발행용)`:'세무대리인 계정'}`;}
   if(!nm.length)return `<b>${WK[r.work]} ${wkPer(r.per)}</b> · 업체 이름을 찾지 못했어요. 거래처에 적힌 이름으로 써 주세요.`;
   return `<b>${WK[r.work]} ${wkPer(r.per)}</b> · ${nm.slice(0,6).map(esc).join(', ')}${nm.length>6?` 외 ${nm.length-6}곳`:''}${r.submit?' · 전송까지 하므로 한 번 더 승인을 받아요':''}${r.noSend?' · 작성까지만 해요. 홈택스 전송은 하지 않아요':''}`;}
 const cmdBox=()=>`<div class="cmdi"><input id="cmd" value="${esc(ui.cmd||'')}" placeholder="가나상사, 마바식당 급여 작성" aria-label="업무 지시" autocomplete="off" enterkeyhint="send"><button data-a="cmdGo">지시</button></div><div class="cmdp" id="cmdp" aria-live="polite">${cmdHint()}</div>`;
@@ -1545,7 +1546,7 @@ function sPanel(D,J){const x=D.R.find(r=>r.c.id===ui.sp);if(!x)return '';const c
   ${D.isWh&&x.k&&(whAmt(c.id,D.d.sel)||whAmt(c.id,pgAdd(D.d.sel,-1)))?`<h3>급여</h3>${sCmp(c.id,D.d.sel)}`:''}
   <h3>거래처 정보</h3><div class="srw">${kv('사업자번호',c.bizno,1)}${kv('법인번호',c.corpno,1)}${kv('대표자',c.ceo)}${kv('이메일',c.email,1)}${kv('주소',c.addr,1)}${kv('업종',[c.biz1,c.biz2].filter(Boolean).join(' / '))}${kv('기장료',c.fee?won(c.fee)+'원':'')}${kv('개업일',c.open)}</div>${c.memo?`<p class="smm">${esc(c.memo)}</p>`:''}
   <div id="vaultBox" style="margin-top:14px"></div>${v.card?`<img class="scd" src="${esc(v.card)}" alt="${esc(c.name)} 보안카드">`:''}
-  <div class="sbs"><button class="btn g s" data-client="${c.id}">전체 정보·수정</button>${c.htInv?`<button class="btn g s" data-s="login|${c.id}">세금계산서 발행용 홈택스 로그인</button>`:''}<button class="btn g s" data-s="doc|${c.id}">이 업체 문서</button></div>
+  <div class="sbs"><button class="btn g s" data-client="${c.id}">전체 정보·수정</button>${HT_ON&&c.htInv?`<button class="btn g s" data-s="login|${c.id}">세금계산서 발행용 홈택스 로그인</button>`:''}<button class="btn g s" data-s="doc|${c.id}">이 업체 문서</button></div>
   ${rule.map(([n,t])=>`<h3>${n}</h3><p class="smm">${esc(t)}</p>`).join('')}${tk.length?`<h3>할 일</h3><div class="rl">${tk.slice(0,6).map(taskRow).join('')}</div>`:''}
   ${hist.length||logs.length?`<h3>기록</h3><p class="smm">${hist.map(w=>`${md(ymd(new Date(w.upd)))} ${esc(wkTitle(w))} ${WS[w.st][0]}`).concat(logs.map(l=>`${md(ymd(new Date(l.at)))} ${esc(l.title||l.summary||'기록')}`)).join('\n')}</p>`:''}</section>`;}
 /* 결재함: 정할 것을 한 장씩 */
@@ -1703,7 +1704,7 @@ function linkCard(){const on=linkSt.st==='on',pc=isPC()&&!!window.showDirectoryP
 function vLink(){if(!TRAIT&&!ui._tr){ui._tr=1;traitLoad().then(t=>{if(t&&ui.tab==='link'&&!ui.drawer)render();});}
   const job=ui.gj||'pay',c=cl(ui.gc),k=job==='gl'?'gl':'pay',need=job==='pay'||job==='gl';
   return head('연동')+`<div class="lkw">${linkCard()}
-  <div class="card lkc"><h2>홈택스 로그인</h2><p class="note">PC의 자동화 프로그램이 세무대리인 계정으로 로그인해요.${S.clients.some(c=>c.htInv)?` ${S.clients.filter(c=>c.htInv).map(c=>esc(c.name)).join(', ')}만 세금계산서를 발행할 때 업체 계정을 써요.`:''}</p><div class="lkb"><button class="btn s" data-a="htAgent">세무대리인으로 로그인</button>${S.clients.filter(c=>c.htInv).map(c=>`<button class="btn g s" data-s="login|${c.id}">${esc(c.name)} 계산서 발행용</button>`).join('')}</div></div>
+  ${HT_ON?`<div class="card lkc"><h2>홈택스 로그인</h2><p class="note">PC의 자동화 프로그램이 세무대리인 계정으로 로그인해요.${S.clients.some(c=>c.htInv)?` ${S.clients.filter(c=>c.htInv).map(c=>esc(c.name)).join(', ')}만 세금계산서를 발행할 때 업체 계정을 써요.`:''}</p><div class="lkb"><button class="btn s" data-a="htAgent">세무대리인으로 로그인</button>${S.clients.filter(c=>c.htInv).map(c=>`<button class="btn g s" data-s="login|${c.id}">${esc(c.name)} 계산서 발행용</button>`).join('')}</div></div>`:''}
   <div class="card lkc"><h2>GPT에 맡기기</h2><div class="seg lkb">${Object.entries(GJ).map(([j,n])=>`<button class="btn s ${j===job?'':'g'}" data-gj="${j}" aria-pressed="${j===job}">${n}</button>`).join('')}</div>
     <div class="lkb"><select class="sel" data-gsel="gc" aria-label="거래처"><option value="">${job==='todo'?'전체 거래처':'거래처 고르기'}</option>${liveC().sort((a,b)=>sortKey(a).localeCompare(sortKey(b),'ko')).map(x=>`<option value="${x.id}" ${x.id===ui.gc?'selected':''}>${esc(x.name)}${x.type==='개인'?' (개인)':''}</option>`).join('')}</select>
     ${job==='pay'?`<input type="month" class="lkm" data-gsel="gm" aria-label="귀속연월" value="${ui.gm||pgAdd(pgNow(),-1)}">`:''}${need&&c?`<span class="chip ${traitOf(c,k)?'grn':'amb'}">${traitOf(c,k)?'업체특성 포함':TRAIT?'업체특성 없음':'업체특성 아직 안 불러옴'}</span>`:''}</div>
