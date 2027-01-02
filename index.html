@@ -1393,7 +1393,7 @@ const wkName=w=>w.client?cname(w.client)||w.cn:w.cn||'';
 const wkTitle=w=>w.title||[WK[w.work]||'업무',wkPer(w.per),w.paydate?`(지급일 ${+w.paydate.slice(4,6)}/${+w.paydate.slice(6)})`:''].filter(Boolean).join(' ');
 /* 검토 결론: 두 의견이 같은 답이고 중대하지 않으면 통과. 중대하거나 다르면 사람이 고름 */
 function revSt(v){if(v.final!=null)return 'done';if(v.me)return 'me';if(!v.gpt||!v.claude)return 'wait';return !v.big&&v.gpt.pick>=0&&v.gpt.pick===v.claude.pick?'agree':'me';}
-function wkSettle(w){if(w.st==='drop'||w.st==='ask')return;const R=w.revs.map(revSt);if(R.includes('me'))w.st='check';else if(R.includes('wait'))w.st='review';else if(w.st==='review'||(w.st==='check'&&w.revs.length&&!w.miss))w.st=w.bad?'stop':w.hold?'doing':w.miss?'check':'done';w.upd=Date.now();}
+function wkSettle(w){if(w.st==='drop'||w.st==='ask')return;const R=w.revs.map(revSt);if(R.includes('me'))w.st='check';else if(R.includes('wait'))w.st='review';else if(w.st==='review'||(w.st==='check'&&w.revs.length&&!w.miss))w.st=w.bad?'stop':w.hold?'doing':w.miss||w.left?'check':'done';w.upd=Date.now();}
 /* 반영. 저장은 부른 쪽에서 함 */
 function linkApply(r,from){const ids=[],logs=[],wk=[],ack=[];
   r.items.forEach(i=>{
@@ -1410,7 +1410,7 @@ function linkApply(r,from){const ids=[],logs=[],wk=[],ack=[];
     if(w.work==='pdf')w.lines.push((i.ok?'PDF를 만들었어요':i.err?'오류':i.wait?'확인을 기다리는 중':'중단')+(i.note?' · '+i.note:''));
     if(ym){if(w.work!=='pdf')w.lines.push((i.ok||i.wait&&i.pay?`${i.people}명 · 지급 ${won(i.pay)}원${i.net?` · 차인 ${won(i.net)}원`:''}`:i.wait?'확인을 기다리는 중':i.err?'오류':'중단')+(i.note?' · '+i.note:''));if((i.ok||i.wait&&i.pay)&&i.cid){const W=S.rpt.wh[i.ym]=S.rpt.wh[i.ym]||{},x=W[i.cid]=W[i.cid]||{};if(i.pay)x.amt={p:i.people,pay:i.pay,net:i.net};if(i.ok&&!Object.keys(i.steps).length){x['급여']='○';if(i.t==='filing')x.made=Date.now();}}}
     else if(i.t==='hometax_login'){w.bad=!i.ok;w.lines=[(i.ok?'로그인했어요':'로그인하지 못했어요')+(i.note?' · '+i.note:'')];}
-    else if(i.t==='slip'){w.bad=i.stop;w.hold=i.asks.length>0;/* 답을 다 하면 프로그램이 이어서 넣고 한 번 더 보냄 */w.lines.push(`${i.work}: 전송 ${won(i.sent)||0}건 · 남음 ${won(i.fail)||0}건${i.note?' · '+i.note:''}`);}
+    else if(i.t==='slip'){w.bad=i.stop;w.left=i.fail>w.revs.filter(v=>v.final!=null&&/^남겨/.test(v.options[v.final]||'')).length;/* 내가 남기기로 한 것보다 더 남았으면 완료가 아님 */w.hold=i.asks.length>0;/* 답을 다 하면 프로그램이 이어서 넣고 한 번 더 보냄 */w.lines.push(`${i.work}: 전송 ${won(i.sent)||0}건 · 남음 ${won(i.fail)||0}건${i.note?' · '+i.note:''}`);}
     else w.lines.push(...(i.diffs.length?i.diffs:['차이 없음']),...(i.note?[i.note]:[]));
     if(ym&&i.cid&&Object.keys(i.steps).length){const W=S.rpt.wh[i.ym]=S.rpt.wh[i.ym]||{},x=W[i.cid]=W[i.cid]||{},q=i.steps;x.steps={...(x.steps||{}),...q};if(q.input==='ok'){x['급여']='○';if(i.pay)x.amt={p:i.people,pay:i.pay,net:i.net};}if(q.closed==='ok')x.made=x.made||Date.now();else if(q.closed==='fail'&&!x.sent)delete x.made;if(q.sent==='ok'){x.sent=x.sent||Date.now();x.st='완료';}}
     if(w.pc)w.lines.push('PC에서 확인: '+w.pc);
@@ -1421,7 +1421,7 @@ function linkApply(r,from){const ids=[],logs=[],wk=[],ack=[];
     if(gone)w.lines.push('취소한 뒤에 들어온 결과예요. 앞의 승인은 쓰지 않아요.');
     else{if(i.ver&&(i.wait||i.asks.length)){const o=w.revs.filter(v=>v.ver&&v.ver!==i.ver);if(o.length){w.revs=w.revs.filter(v=>!o.includes(v));w.lines.push('자료가 바뀌어 앞의 답을 지우고 다시 물어요.');}}
     i.asks.forEach(q=>{const id=w.id+'-'+q.key,p=w.revs.find(v=>v.id===id);/* 같은 질문인데 내용이 바뀌면 옛 답은 무효 */if(p&&(p.q!==q.q||p.facts!==q.facts||p.options.join('|')!==q.options.join('|'))){w.revs=w.revs.filter(v=>v!==p);w.lines.push('자료가 바뀌어 앞의 답을 지우고 다시 물어요.');}if(!w.revs.some(v=>v.id===id))w.revs.push({id,q:q.q,facts:q.facts,big:q.big,me:q.me,options:q.options,ver:i.ver,biz:wkBz(w),gpt:null,claude:null,final:null});});}
-    if(gone)w.st='drop';else w.st=w.bad?'stop':w.hold?'doing':w.miss||i.t==='recon'&&i.diffs.length?'check':'done';if(w.revs.length)wkSettle(w);if(w.pc&&w.st!=='drop')w.st='check';w.upd=Date.now();if(!wk.includes(w.id))wk.push(w.id);A({});});
+    if(gone)w.st='drop';else w.st=w.bad?'stop':w.hold?'doing':w.miss||w.left||i.t==='recon'&&i.diffs.length?'check':'done';if(w.revs.length)wkSettle(w);if(w.pc&&w.st!=='drop')w.st='check';w.upd=Date.now();if(!wk.includes(w.id))wk.push(w.id);A({});});
   if(from==='program')S.linkAck=(S.linkAck||[]).concat({id:r.id,at:Date.now(),items:ack,skip:r.skip}).slice(-100);
   if(wk.some(id=>WKS().find(w=>w.id===id).revs.some(v=>revSt(v)==='wait'&&!v.claude)))revAsk();
   return {ids,logs,tasks:ids.length,works:wk.length};}
@@ -1462,7 +1462,7 @@ function wkAct(v){const [a,id,k,n]=v.split('|');const w=WKS().find(x=>x.id===id)
   else if(a==='drop'){const p=w.st;w.st='drop';w.upd=Date.now();save();render();toast('취소했어요',()=>{w.st=p;save();render();});return;}
   else if(a==='chk'){w.chk=w.chk?0:Date.now();if(w.chk&&!w.pc&&['check','stop'].includes(w.st)&&!w.revs.some(v=>revSt(v)==='me'))w.st='done';}
   else if(a==='pdf'){if(!wkBiz(w))return;if(wkLive(w.client,'pdf',w.per))return toast('이미 지시했어요');w.chk=Date.now();wkNew({work:'pdf',client:w.client,per:w.per,st:'todo'});save();render();linkSync();toast('PDF만 다시 만들라고 지시했어요');return;}
-  else if(a==='again'){if(!wkBiz(w))return;w.id=uid();/* 프로그램은 같은 번호를 두 번 하지 않음 */w.st='todo';w.bad=false;w.lines=[];w.revs=[];w.chk=0;w.err=false;w.run=0;w.rat=0;w.sig='';w.ver='';w.pc='';w.hold=false;}
+  else if(a==='again'){if(!wkBiz(w))return;w.id=uid();/* 프로그램은 같은 번호를 두 번 하지 않음 */w.st='todo';w.bad=false;w.lines=[];w.revs=[];w.chk=0;w.err=false;w.run=0;w.left=false;w.rat=0;w.sig='';w.ver='';w.pc='';w.hold=false;}
   else if(a==='pick'){const r=w.revs.find(x=>x.id===k);if(!r)return;r.final=r.final===+n?null:+n;wkSettle(w);}
   w.upd=Date.now();save();render();}
 function wkForm(){ui.wkS=new Set();$('#mbox').classList.remove('mbw','mbx');$('#mbox').innerHTML=`<h3>업무 지시·기록</h3>
@@ -1688,7 +1688,7 @@ async function linkSync(ask){if(!window.showDirectoryPicker||!synced||linkBusy||
     if(navigator.locks)await navigator.locks.request('workapp-link',{ifAvailable:true},l=>l?job():null);else await job();
   }catch(e){linkSt.err='연동 폴더를 읽거나 쓰지 못했어요 ('+(e&&e.name||'오류')+')';}
   linkBusy=false;const sub=$('#linkSt');if(sub)sub.outerHTML=linkCard();else if(was!==linkSt.st&&!ui.drawer)render();}
-function linkAuto(){if(SALE||linkOn||!isPC())return;linkOn=true;setTimeout(()=>linkSync(),1500);setInterval(()=>linkSync(),20000);}
+function linkAuto(){if(SALE||linkOn||!isPC())return;linkOn=true;setTimeout(()=>linkSync(),1500);setInterval(()=>linkSync(),20000);/* 허용이 풀려 있으면 단추를 찾지 않아도 첫 클릭에 바로 물어봄 */const ask=()=>{if(linkSt.st==='on')return removeEventListener('click',ask);if(linkSt.st!=='perm'||linkBusy)return;removeEventListener('click',ask);linkSync(true);};addEventListener('click',ask);}
 async function linkPick(){if(!window.showDirectoryPicker)return toast('PC의 크롬·엣지에서만 연결할 수 있어요');
   try{const h=await showDirectoryPicker({id:'linkDir',mode:'readwrite'});await idbSet('linkDir',h);linkSt.wrote=0;await linkSync(true);toast(`'${h.name}' 폴더를 연결했어요`);}catch(e){if(e&&e.name!=='AbortError')toast('이 폴더는 연결할 수 없어요. 연동 폴더를 골라 주세요');}}
 /* 업체특성: 거래처 자료와 따로 보관(work/{uid}/files/trait) */
@@ -1730,7 +1730,7 @@ function linkCard(){const on=linkSt.st==='on',pc=isPC()&&!!window.showDirectoryP
   return `<div class="card lkc" id="linkSt"><h2>닷·자동화 프로그램 <span class="chip ${on?'grn':'amb'}">${on?'연결됨':!pc?'PC 크롬에서 연결':linkSt.st==='perm'?'다시 허용 필요':'연결 안 됨'}</span></h2>
     <p class="note">닷의 지시와 프로그램의 결과가 이 폴더로 들어오고, 앱은 할 일, 검토할 것, 보고를 내보내요. 주민번호와 비밀번호는 내보내지 않아요.</p>
     ${linkSt.err?`<p class="note" style="color:var(--red)">${esc(linkSt.err)}</p>`:''}
-    <div class="lkb">${pc?(on?`<button class="btn g s" data-a="linkNow">지금 주고받기</button><button class="btn g s" data-a="linkPick">폴더 바꾸기</button>${linkSt.at?`<span class="note">마지막 ${new Date(linkSt.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}</span>`:''}`:linkSt.st==='perm'?'<button class="btn s" data-a="linkNow">폴더 다시 허용</button>':'<button class="btn s" data-a="linkPick">연동 폴더 고르기</button><span class="note">업체 자동화 › 업무웹앱연동</span>'):''}</div></div>`;}
+    <div class="lkb">${pc?(on?`<button class="btn g s" data-a="linkNow">지금 주고받기</button><button class="btn g s" data-a="linkPick">폴더 바꾸기</button>${linkSt.at?`<span class="note">마지막 ${new Date(linkSt.at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'})}</span>`:''}`:linkSt.st==='perm'?'<button class="btn s" data-a="linkNow">폴더 다시 허용</button><span class="note">창이 뜨면 <b>방문할 때마다 허용</b>을 고르세요. 그러면 다시 묻지 않아요.</span>':'<button class="btn s" data-a="linkPick">연동 폴더 고르기</button><span class="note">업체 자동화 › 업무웹앱연동</span>'):''}</div></div>`;}
 function vLink(){if(!TRAIT&&!ui._tr){ui._tr=1;traitLoad().then(t=>{if(t&&ui.tab==='link'&&!ui.drawer)render();});}
   const job=ui.gj||'pay',c=cl(ui.gc),k=job==='gl'?'gl':'pay',need=job==='pay'||job==='gl';
   return head('연동')+`<div class="lkw">${linkCard()}
