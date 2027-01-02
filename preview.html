@@ -1362,7 +1362,7 @@ function linkOut(){const V=secVals(),T=x=>safeTxt(x,V),wh={};Object.keys(S.rpt.w
 function linkClient(o,strict){const b=digits(o.bizno);if(b.length===10){const c=S.clients.find(x=>digits(x.bizno)===b);if(c)return c.id;}
   if(!o.client)return null;if(strict){const n=norm(o.client),h=S.clients.filter(c=>norm(c.name)===n);return h.length===1?h[0].id:null;}return matchClient(o.client);}
 function linkCheck(d,from){if(!d||d.kind!=='workapp-result'||!Array.isArray(d.items))throw new Error('업무웹앱에 넣는 형식이 아니에요');
-  const s=(v,n)=>String(v==null?'':v).slice(0,n),num=v=>{const n=+String(v==null?'':v).replace(/,/g,'');return isFinite(n)?n:0;},items=[],skip=[],ext=o=>({order:s(o.order,60),asks:(Array.isArray(o.asks)?o.asks:[]).slice(0,20).filter(q=>q&&q.q&&Array.isArray(q.options)&&q.options.length>1).map((q,k)=>({key:s(q.key||k,30),q:s(q.q,500),facts:s(q.facts,1500),big:!!q.big,me:!!q.me,options:q.options.slice(0,5).map(x=>s(x,120))}))});
+  const s=(v,n)=>String(v==null?'':v).slice(0,n),num=v=>{const n=+String(v==null?'':v).replace(/,/g,'');return isFinite(n)?n:0;},items=[],skip=[],ext=o=>({order:s(o.order,60),stop:o.status==='stop',secs:Math.max(0,num(o.secs)-num(o.waited)),asks:(Array.isArray(o.asks)?o.asks:[]).slice(0,20).filter(q=>q&&q.q&&Array.isArray(q.options)&&q.options.length>1).map((q,k)=>({key:s(q.key||k,80),q:s(q.q,500),facts:s(q.facts,1500),big:!!q.big,me:!!q.me,options:q.options.slice(0,5).map(x=>s(x,120))}))});
   d.items.slice(0,300).forEach(o=>{if(!o||typeof o!=='object')return;const t=o.type,cid=linkClient(o,from==='program');
     if(t==='task'&&o.title)items.push({t,cid,cn:s(o.client,40),title:s(o.title,120),due:dOk(o.due)?o.due:null,pri:[1,2,3,4].includes(+o.pri)?+o.pri:3,memo:s(o.memo,1000)});
     else if(t==='log'&&(o.title||o.summary))items.push({t,cid,cn:s(o.client,40),title:s(o.title||'기록',60),summary:s(o.summary,1000),points:(Array.isArray(o.points)?o.points:[]).slice(0,8).map(x=>s(x,200))});
@@ -1393,8 +1393,10 @@ function linkApply(r,from){const ids=[],logs=[],wk=[];
     w.client=wkAg(w)&&w.acct?null:w.client||i.cid;w.chk=0;if(ym){if(w.hold)w.lines=[];w.bad=!i.ok&&!i.wait;w.hold=i.wait;if(!i.wait)w.revs=w.revs.filter(v=>!v.me||v.final!=null);/* 프로그램 창에서 이미 답한 질문은 닫음 */}if(!i.order&&i.t==='hometax_login'&&!i.cid){w.acct='agent';w.cn='세무대리인 계정';}w.miss=!w.client&&!wkAg(w);
     if(ym){w.lines.push((i.ok||i.wait&&i.pay?`${i.people}명 · 지급 ${won(i.pay)}원${i.net?` · 차인 ${won(i.net)}원`:''}`:i.wait?'확인을 기다리는 중':'멈춤')+(i.note?' · '+i.note:''));if((i.ok||i.wait&&i.pay)&&i.cid){const W=S.rpt.wh[i.ym]=S.rpt.wh[i.ym]||{},x=W[i.cid]=W[i.cid]||{};if(i.pay)x.amt={p:i.people,pay:i.pay,net:i.net};if(i.ok){x['급여']='○';if(i.t==='filing')x.made=Date.now();}}}
     else if(i.t==='hometax_login'){w.bad=!i.ok;w.lines=[(i.ok?'로그인했어요':'로그인하지 못했어요')+(i.note?' · '+i.note:'')];}
-    else if(i.t==='slip')w.lines.push(`${i.work}: 전송 ${won(i.sent)||0}건 · 남음 ${won(i.fail)||0}건${i.note?' · '+i.note:''}`);
+    else if(i.t==='slip'){w.bad=i.stop;w.hold=i.asks.length>0;/* 답을 다 하면 프로그램이 이어서 넣고 한 번 더 보냄 */w.lines.push(`${i.work}: 전송 ${won(i.sent)||0}건 · 남음 ${won(i.fail)||0}건${i.note?' · '+i.note:''}`);}
     else w.lines.push(...(i.diffs.length?i.diffs:['차이 없음']),...(i.note?[i.note]:[]));
+    if(i.stop&&i.cid&&i.t==='filing'&&/^신고서 마감은 끝남/.test(i.note)){const W=S.rpt.wh[i.ym]=S.rpt.wh[i.ym]||{},x=W[i.cid]=W[i.cid]||{};x['급여']='○';x.made=Date.now();}
+    if(i.secs>=60&&w.lines.length)w.lines[w.lines.length-1]+=` · ${Math.round(i.secs/60)}분 걸림`;
     if(w.miss)w.lines.push('거래처에서 찾지 못한 업체예요. 신고 현황에는 반영하지 않았어요.');w.lines=w.lines.slice(-80);
     i.asks.forEach(q=>{const id=w.id+'-'+q.key;if(!w.revs.some(v=>v.id===id))w.revs.push({id,q:q.q,facts:q.facts,big:q.big,me:q.me,options:q.options,gpt:null,claude:null,final:null});});
     w.st=w.bad?'stop':w.hold?'doing':w.miss||i.t==='recon'&&i.diffs.length?'check':'done';if(w.revs.length)wkSettle(w);w.upd=Date.now();if(!wk.includes(w.id))wk.push(w.id);});
